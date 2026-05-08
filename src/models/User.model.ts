@@ -1,0 +1,93 @@
+import mongoose, { Document, Schema } from "mongoose";
+
+/** The three access levels in the system. Users start as "buyer" by default. */
+export type UserRole = "buyer" | "seller" | "admin";
+
+/** Tracks where a user is in the seller approval flow. Defaults to "none". */
+export type SellerStatus = "none" | "pending" | "approved" | "rejected";
+
+/** Embedded sub-document stored inside the user; only populated for sellers. */
+interface StoreInfo {
+  storeName?: string;
+  description?: string;
+  whatsappNumber?: string;
+  instagramUrl?: string;
+  facebookUrl?: string;
+  bannerImage?: string;
+  catalogPdfUrl?: string;
+}
+
+export interface IUser extends Document {
+  name: string;
+  email: string;
+  /** Not selected by default — use .select("+password") when needed. */
+  password?: string;
+  /** Sparse unique index; present only for Google-linked accounts. */
+  googleId?: string;
+  avatar?: string;
+  role: UserRole;
+  sellerStatus: SellerStatus;
+  /** Populated only after the seller request is approved. */
+  storeInfo?: StoreInfo;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const storeInfoSchema = new Schema<StoreInfo>(
+  {
+    storeName: { type: String, trim: true },
+    description: { type: String, trim: true },
+    whatsappNumber: String,
+    instagramUrl: String,
+    facebookUrl: String,
+    bannerImage: String,
+    catalogPdfUrl: String,
+  },
+  { _id: false }
+);
+
+const userSchema = new Schema<IUser>(
+  {
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    email: {
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
+    },
+    password: {
+      type: String,
+      select: false,
+    },
+    googleId: {
+      type: String,
+      unique: true,
+      sparse: true,
+    },
+    avatar: String,
+    role: {
+      type: String,
+      enum: ["buyer", "seller", "admin"],
+      default: "buyer",
+    },
+    sellerStatus: {
+      type: String,
+      enum: ["none", "pending", "approved", "rejected"],
+      default: "none",
+    },
+    storeInfo: storeInfoSchema,
+    isActive: {
+      type: Boolean,
+      default: true,
+    },
+  },
+  { timestamps: true }
+);
+
+export default mongoose.model<IUser>("User", userSchema);

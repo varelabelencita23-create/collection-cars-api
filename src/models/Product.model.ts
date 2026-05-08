@@ -1,0 +1,69 @@
+import { Schema, model, Types } from "mongoose";
+
+export interface IProduct {
+  title: string;
+  model: string;
+  description?: string;
+  category?: string;
+  price: number;
+  stock: number;
+  /** Between 1 and 3 Cloudinary URLs; validated at the schema level. */
+  images: string[];
+  brand: Types.ObjectId;
+  seller: Types.ObjectId;
+  /** Soft-delete flag; inactive products are excluded from public queries. */
+  isActive: boolean;
+}
+
+const productSchema = new Schema<IProduct>(
+  {
+    title: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    model: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    description: String,
+    category: String,
+    price: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+    stock: {
+      type: Number,
+      required: true,
+      min: 0,
+      default: 0,
+    },
+    images: {
+      type: [String],
+      required: true,
+      validate: {
+        validator: (val: string[]) => val.length > 0 && val.length <= 3,
+        message: "Product must have between 1 and 3 images",
+      },
+    },
+    brand: {
+      type: Schema.Types.ObjectId,
+      ref: "Brand",
+      required: true,
+    },
+    seller: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    isActive: {
+      type: Boolean,
+      default: true,
+    },
+  },
+  { timestamps: true }
+);
+
+export default model<IProduct>("Product", productSchema);
