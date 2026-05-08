@@ -14,7 +14,12 @@ import { swaggerSpec } from "./config/swagger";
 
 const app: Application = express();
 
-app.use(cors());
+app.use(cors({
+  origin: '*',
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  credentials: false,
+}));
 // contentSecurityPolicy disabled so swagger UI inline scripts are not blocked
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(morgan("dev"));
