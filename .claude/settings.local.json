@@ -18,7 +18,9 @@
       "Bash(python -c \"import sys,re,json; data=sys.stdin.read\\(\\); m=re.search\\(r'\\\\\"swaggerDoc\\\\\":\\\\s*\\(\\\\{.*\\\\}\\)\\\\s*,\\\\s*\\\\\"customOptions\\\\\"', data, re.DOTALL\\); spec=json.loads\\(m.group\\(1\\)\\); paths=list\\(spec['paths'].keys\\(\\)\\); schemas=list\\(spec['components']['schemas'].keys\\(\\)\\); print\\('PATHS:', paths\\); print\\('SCHEMAS:', schemas\\)\")",
       "Bash(git add *)",
       "Bash(git commit *)",
-      "Bash(git push *)"
+      "Bash(git push *)",
+      "Bash(Select-Object FullName)",
+      "Bash(Sort-Object FullName)"
     ]
   }
 }

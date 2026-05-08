@@ -8,7 +8,31 @@ const router = Router();
 
 /**
  * @openapi
- * /api/store/me:
+ * /api/stores:
+ *   get:
+ *     tags: [Store]
+ *     summary: List all active stores
+ *     responses:
+ *       200:
+ *         description: Array of stores
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 stores:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/StoreInfo'
+ */
+router.get("/", storeController.getAllStores);
+
+/**
+ * @openapi
+ * /api/stores/me:
  *   get:
  *     tags: [Store]
  *     summary: Get the authenticated seller's store
@@ -38,7 +62,7 @@ router.get("/me", authMiddleware, roleMiddleware("seller"), storeController.getM
 
 /**
  * @openapi
- * /api/store/me:
+ * /api/stores/me:
  *   put:
  *     tags: [Store]
  *     summary: Update the authenticated seller's store
@@ -93,5 +117,39 @@ router.put(
   upload.single("banner"),
   storeController.updateMyStore
 );
+
+/**
+ * @openapi
+ * /api/stores/{id}:
+ *   get:
+ *     tags: [Store]
+ *     summary: Get a store profile and its active products
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Store and products
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 store:
+ *                   $ref: '#/components/schemas/StoreInfo'
+ *                 products:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *       404:
+ *         description: Store not found
+ */
+router.get("/:id", storeController.getStoreById);
 
 export default router;

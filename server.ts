@@ -2,14 +2,47 @@ import "dotenv/config";
 import app from "./src/app";
 import { connectDB } from "./src/config/db";
 import { connectCloudinary } from "./src/config/cloudinary";
+import { seedBrands } from "./src/seed/brands.seed";
 
 const PORT = process.env.PORT || 3000;
+
+const ROUTES = [
+  "GET    /api/health",
+  "POST   /api/auth/register",
+  "POST   /api/auth/login",
+  "POST   /api/auth/google",
+  "GET    /api/auth/me",
+  "GET    /api/brands",
+  "POST   /api/brands",
+  "PUT    /api/brands/:id",
+  "DELETE /api/brands/:id",
+  "GET    /api/products",
+  "GET    /api/products/:id",
+  "POST   /api/products",
+  "PUT    /api/products/:id",
+  "DELETE /api/products/:id",
+  "GET    /api/favorites",
+  "POST   /api/favorites/:productId",
+  "DELETE /api/favorites/:productId",
+  "POST   /api/seller-requests",
+  "GET    /api/seller-requests",
+  "PUT    /api/seller-requests/:id/approve",
+  "PUT    /api/seller-requests/:id/reject",
+  "GET    /api/stores/me",
+  "PUT    /api/stores/me",
+];
 
 const start = async () => {
   await connectDB();
   connectCloudinary();
+  await seedBrands();
+
   app.listen(PORT, () => {
-    console.log(`Server running on http://localhost:${PORT}`);
+    console.log(`\nServer running on http://localhost:${PORT}`);
+    console.log(`Swagger docs:  http://localhost:${PORT}/api-docs\n`);
+    console.log("[Routes]");
+    ROUTES.forEach((r) => console.log(" ", r));
+    console.log("");
   });
 };
 

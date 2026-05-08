@@ -9,6 +9,7 @@ import brandRoutes from "./routes/brand.routes";
 import productRoutes from "./routes/product.routes";
 import sellerRoutes from "./routes/seller.routes";
 import storeRoutes from "./routes/store.routes";
+import favoriteRoutes from "./routes/favorite.routes";
 import { swaggerSpec } from "./config/swagger";
 
 const app: Application = express();
@@ -28,7 +29,8 @@ app.get("/api/health", (_req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/brands", brandRoutes);
 app.use("/api/products", productRoutes);
-app.use("/api/sellers", sellerRoutes);
-app.use("/api/store", storeRoutes);
+app.use("/api/favorites", favoriteRoutes);
+app.use("/api/seller-requests", sellerRoutes);
+app.use("/api/stores", storeRoutes);
 
 export default app;

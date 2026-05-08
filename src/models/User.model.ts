@@ -1,4 +1,4 @@
-import mongoose, { Document, Schema } from "mongoose";
+import mongoose, { Document, Schema, Types } from "mongoose";
 
 /** The three access levels in the system. Users start as "buyer" by default. */
 export type UserRole = "buyer" | "seller" | "admin";
@@ -29,6 +29,8 @@ export interface IUser extends Document {
   sellerStatus: SellerStatus;
   /** Populated only after the seller request is approved. */
   storeInfo?: StoreInfo;
+  /** Product ObjectIds saved as favorites by this user. */
+  favorites: Types.ObjectId[];
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -82,6 +84,12 @@ const userSchema = new Schema<IUser>(
       default: "none",
     },
     storeInfo: storeInfoSchema,
+    favorites: [
+      {
+        type: Schema.Types.ObjectId,
+        ref: "Product",
+      },
+    ],
     isActive: {
       type: Boolean,
       default: true,

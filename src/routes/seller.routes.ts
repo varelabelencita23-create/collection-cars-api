@@ -8,7 +8,7 @@ const router = Router();
 
 /**
  * @openapi
- * /api/sellers/request:
+ * /api/seller-requests:
  *   post:
  *     tags: [Sellers]
  *     summary: Submit a seller request (buyer only)
@@ -71,7 +71,7 @@ const router = Router();
  *         description: Forbidden – buyer role required
  */
 router.post(
-  "/request",
+  "/",
   authMiddleware,
   roleMiddleware("buyer"),
   upload.fields([
@@ -83,7 +83,7 @@ router.post(
 
 /**
  * @openapi
- * /api/sellers/requests:
+ * /api/seller-requests:
  *   get:
  *     tags: [Sellers]
  *     summary: Get all seller requests (admin only)
@@ -117,7 +117,7 @@ router.post(
  *         description: Forbidden – admin role required
  */
 router.get(
-  "/requests",
+  "/",
   authMiddleware,
   roleMiddleware("admin"),
   sellerController.getAllRequests
@@ -125,7 +125,7 @@ router.get(
 
 /**
  * @openapi
- * /api/sellers/requests/{id}/approve:
+ * /api/seller-requests/{id}/approve:
  *   put:
  *     tags: [Sellers]
  *     summary: Approve a seller request (admin only)
@@ -159,7 +159,7 @@ router.get(
  *         description: Request not found
  */
 router.put(
-  "/requests/:id/approve",
+  "/:id/approve",
   authMiddleware,
   roleMiddleware("admin"),
   sellerController.approveRequest
@@ -167,7 +167,7 @@ router.put(
 
 /**
  * @openapi
- * /api/sellers/requests/{id}/reject:
+ * /api/seller-requests/{id}/reject:
  *   put:
  *     tags: [Sellers]
  *     summary: Reject a seller request (admin only)
@@ -211,7 +211,7 @@ router.put(
  *         description: Request not found
  */
 router.put(
-  "/requests/:id/reject",
+  "/:id/reject",
   authMiddleware,
   roleMiddleware("admin"),
   sellerController.rejectRequest

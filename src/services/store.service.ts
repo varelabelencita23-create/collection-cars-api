@@ -1,5 +1,28 @@
 import User from "../models/User.model";
+import Product from "../models/Product.model";
 import { uploadToCloudinary } from "../config/cloudinary";
+
+/** Returns all active sellers with public store fields. */
+export const getAllStores = async () => {
+  return User.find({ role: "seller", isActive: true }).select(
+    "_id name avatar storeInfo createdAt"
+  );
+};
+
+/**
+ * Returns a single seller's public profile and their active products.
+ * @throws If the seller is not found
+ */
+export const getStoreById = async (storeId: string) => {
+  const store = await User.findOne({
+    _id: storeId,
+    role: "seller",
+    isActive: true,
+  }).select("_id name avatar storeInfo createdAt");
+  if (!store) throw new Error("Store not found");
+  const products = await Product.find({ seller: storeId, isActive: true });
+  return { store, products };
+};
 
 /**
  * Returns the seller's store-related fields (storeInfo, avatar, sellerStatus).
