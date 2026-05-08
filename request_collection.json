@@ -1,0 +1,296 @@
+{
+  "info": {
+    "name": "Collection Cars API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000", "type": "string" },
+    { "key": "token", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test User\",\n  \"email\": \"test@example.com\",\n  \"password\": \"password123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"test@example.com\",\n  \"password\": \"password123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Google Auth",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/google",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idToken\": \"GOOGLE_ID_TOKEN_HERE\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Me",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Brands",
+      "item": [
+        {
+          "name": "Get All Brands",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/brands"
+          }
+        },
+        {
+          "name": "Create Brand (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/brands",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "name", "value": "Hot Wheels", "type": "text" },
+                { "key": "order", "value": "1", "type": "text" },
+                { "key": "icon", "type": "file", "src": "" },
+                { "key": "promoImage", "type": "file", "src": "" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Brand (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/brands/:id",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "name", "value": "Hot Wheels Updated", "type": "text" },
+                { "key": "order", "value": "2", "type": "text" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete Brand (Admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/brands/:id"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Products",
+      "item": [
+        {
+          "name": "Get All Products",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/products?page=1&limit=12",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "12" },
+                { "key": "brand", "value": "", "disabled": true },
+                { "key": "seller", "value": "", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Product by ID",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/products/:id"
+          }
+        },
+        {
+          "name": "Create Product (Seller/Admin)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/products",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "title", "value": "Hot Wheels Ford GT40", "type": "text" },
+                { "key": "model", "value": "2023-HW-001", "type": "text" },
+                { "key": "description", "value": "Edición especial Ford GT40", "type": "text" },
+                { "key": "category", "value": "Muscle Cars", "type": "text" },
+                { "key": "price", "value": "1500", "type": "text" },
+                { "key": "stock", "value": "10", "type": "text" },
+                { "key": "brand", "value": "BRAND_OBJECT_ID_HERE", "type": "text" },
+                { "key": "images", "type": "file", "src": "" },
+                { "key": "images", "type": "file", "src": "" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Product (Seller/Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/products/:id",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "price", "value": "1200", "type": "text" },
+                { "key": "stock", "value": "5", "type": "text" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete Product (Seller/Admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/products/:id"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sellers",
+      "item": [
+        {
+          "name": "Submit Seller Request (Buyer)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/sellers/request",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "businessName", "value": "Mi Colección HW", "type": "text" },
+                { "key": "description", "value": "Vendo miniaturas originales", "type": "text" },
+                { "key": "instagramUrl", "value": "https://instagram.com/mitienda", "type": "text" },
+                { "key": "contactName", "value": "Juan Pérez", "type": "text" },
+                { "key": "contactEmail", "value": "juan@example.com", "type": "text" },
+                { "key": "contactPhone", "value": "+5491112345678", "type": "text" },
+                { "key": "idDocument", "type": "file", "src": "" },
+                { "key": "productImages", "type": "file", "src": "" },
+                { "key": "productImages", "type": "file", "src": "" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get All Requests (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/sellers/requests?status=pending",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "sellers", "requests"],
+              "query": [
+                { "key": "status", "value": "pending" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Approve Seller Request (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/sellers/requests/:id/approve"
+          }
+        },
+        {
+          "name": "Reject Seller Request (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/api/sellers/requests/:id/reject",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comment\": \"Documentación insuficiente\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Store",
+      "item": [
+        {
+          "name": "Get My Store (Seller)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/store/me"
+          }
+        },
+        {
+          "name": "Update My Store (Seller)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/store/me",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "storeName", "value": "Mi Tienda HW", "type": "text" },
+                { "key": "description", "value": "Coleccionables originales", "type": "text" },
+                { "key": "whatsappNumber", "value": "+5491112345678", "type": "text" },
+                { "key": "instagramUrl", "value": "https://instagram.com/mitienda", "type": "text" },
+                { "key": "facebookUrl", "value": "https://facebook.com/mitienda", "type": "text" },
+                { "key": "banner", "type": "file", "src": "" }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

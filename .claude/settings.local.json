@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(Get-ChildItem -Path \"C:\\\\Users\\\\Liliana\\\\Desktop\\\\collection-cars-api\" -Recurse -Force)",
+      "Bash(Select-Object -ExpandProperty FullName)",
+      "Bash(Sort-Object)",
+      "PowerShell(Get-ChildItem -Path \"C:\\\\Users\\\\Liliana\\\\Desktop\\\\collection-cars-api\" -Depth 2 -Exclude node_modules, .git | Select-Object FullName, @{Name=\"Size\";Expression={$_.Length}} | Format-Table -AutoSize)",
+      "PowerShell(Get-ChildItem -Path \"C:\\\\Users\\\\Liliana\\\\Desktop\\\\collection-cars-api\" -Exclude node_modules, .git -Recurse | Where-Object { -not $_.PSIsContainer } | Select-Object FullName | Sort-Object)",
+      "Bash(npm install *)",
+      "Bash(Get-Content src\\\\services\\\\auth.service.ts -ErrorAction SilentlyContinue)",
+      "Bash(Get-Content src\\\\services\\\\brand.service.ts -ErrorAction SilentlyContinue)",
+      "Bash(Get-Content src\\\\services\\\\product.service.ts -ErrorAction SilentlyContinue)",
+      "Bash(Get-Content src\\\\services\\\\seller.service.ts -ErrorAction SilentlyContinue)",
+      "Bash(Get-Content src\\\\services\\\\store.service.ts -ErrorAction SilentlyContinue)",
+      "Bash(npx tsc *)",
+      "Bash(timeout 8 npx ts-node-dev --transpile-only server.ts)",
+      "Bash(curl -s \"http://localhost:3000/api-docs/swagger-ui-init.js\")",
+      "Bash(python -c \"import sys,re,json; data=sys.stdin.read\\(\\); m=re.search\\(r'\\\\\"swaggerDoc\\\\\":\\\\s*\\(\\\\{.*\\\\}\\)\\\\s*,\\\\s*\\\\\"customOptions\\\\\"', data, re.DOTALL\\); spec=json.loads\\(m.group\\(1\\)\\); paths=list\\(spec['paths'].keys\\(\\)\\); schemas=list\\(spec['components']['schemas'].keys\\(\\)\\); print\\('PATHS:', paths\\); print\\('SCHEMAS:', schemas\\)\")",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push *)"
+    ]
+  }
+}
