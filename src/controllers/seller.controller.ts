@@ -14,11 +14,13 @@ export const createSellerRequest = async (req: Request, res: Response): Promise<
       req.body,
       {
         idDocument: files?.idDocument,
-        productImages: files?.productImages,
+        productPhoto1: files?.productPhoto1,
+        productPhoto2: files?.productPhoto2,
       }
     );
     res.status(201).json({ success: true, request });
   } catch (error: unknown) {
+    console.error("[createSellerRequest]", error);
     const msg = error instanceof Error ? error.message : "Error creating request";
     res.status(400).json({ success: false, message: msg });
   }

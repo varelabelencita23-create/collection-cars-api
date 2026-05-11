@@ -31,6 +31,8 @@ const router = Router();
  *                 type: string
  *               facebookUrl:
  *                 type: string
+ *               tiktokUrl:
+ *                 type: string
  *               contactName:
  *                 type: string
  *               contactEmail:
@@ -76,7 +78,8 @@ router.post(
   roleMiddleware("buyer"),
   upload.fields([
     { name: "idDocument", maxCount: 1 },
-    { name: "productImages", maxCount: 2 },
+    { name: "productPhoto1", maxCount: 1 },
+    { name: "productPhoto2", maxCount: 1 },
   ]),
   sellerController.createSellerRequest
 );

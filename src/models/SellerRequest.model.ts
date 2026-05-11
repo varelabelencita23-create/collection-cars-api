@@ -9,6 +9,7 @@ export interface ISellerRequest extends Document {
   description: string;
   instagramUrl?: string;
   facebookUrl?: string;
+  tiktokUrl?: string;
   idDocumentUrl: string;
   /** Exactly 2 Cloudinary URLs; validated at the schema level. */
   productImages: string[];
@@ -42,6 +43,7 @@ const sellerRequestSchema = new Schema<ISellerRequest>(
     },
     instagramUrl: String,
     facebookUrl: String,
+    tiktokUrl: String,
     idDocumentUrl: {
       type: String,
       required: true,

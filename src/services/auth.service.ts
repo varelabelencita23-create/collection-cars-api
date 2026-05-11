@@ -5,15 +5,25 @@ import User, { IUser } from "../models/User.model";
 
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
+/** Returns "admin" if the email is listed in ADMIN_EMAILS, otherwise returns the stored role. */
+const getEffectiveRole = (email: string, role: string): string => {
+  const adminEmails = (process.env.ADMIN_EMAILS ?? "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return adminEmails.includes(email.toLowerCase()) ? "admin" : role;
+};
+
 /**
  * Signs a JWT containing the user's id and role, valid for 7 days.
+ * Role is overridden to "admin" if the email appears in ADMIN_EMAILS env var.
  * @throws If JWT_SECRET env var is not defined
  */
 const generateToken = (user: IUser): string => {
   const secret = process.env.JWT_SECRET;
   if (!secret) throw new Error("JWT_SECRET is not defined");
   return jwt.sign(
-    { id: user._id, role: user.role },
+    { id: user._id, role: getEffectiveRole(user.email, user.role) },
     secret,
     { expiresIn: "7d" }
   );

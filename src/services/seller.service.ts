@@ -14,13 +14,15 @@ export const createSellerRequest = async (
     description: string;
     instagramUrl?: string;
     facebookUrl?: string;
+    tiktokUrl?: string;
     contactName: string;
     contactEmail: string;
     contactPhone: string;
   },
   files: {
     idDocument?: Express.Multer.File[];
-    productImages?: Express.Multer.File[];
+    productPhoto1?: Express.Multer.File[];
+    productPhoto2?: Express.Multer.File[];
   }
 ) => {
   const existing = await SellerRequest.findOne({ user: userId, status: "pending" });
@@ -29,17 +31,17 @@ export const createSellerRequest = async (
   const user = await User.findById(userId);
   if (user?.role === "seller") throw new Error("You are already a seller");
 
-  if (!files.idDocument || files.idDocument.length === 0) {
+  if (!files.idDocument?.[0]) {
     throw new Error("ID document is required");
   }
-  if (!files.productImages || files.productImages.length !== 2) {
+  if (!files.productPhoto1?.[0] || !files.productPhoto2?.[0]) {
     throw new Error("Exactly 2 product images are required");
   }
 
   const [idDocumentUrl, img1, img2] = await Promise.all([
     uploadToCloudinary(files.idDocument[0].buffer, "seller-requests/docs"),
-    uploadToCloudinary(files.productImages[0].buffer, "seller-requests/products"),
-    uploadToCloudinary(files.productImages[1].buffer, "seller-requests/products"),
+    uploadToCloudinary(files.productPhoto1[0].buffer, "seller-requests/products"),
+    uploadToCloudinary(files.productPhoto2[0].buffer, "seller-requests/products"),
   ]);
 
   await User.findByIdAndUpdate(userId, { sellerStatus: "pending" });
