@@ -23,6 +23,21 @@ export const getProducts = async (req: Request, res: Response): Promise<void> =>
 };
 
 /**
+ * @desc    Get products of the authenticated user
+ * @route   GET /api/products/mine
+ * @access  Private
+ */
+export const getMyProducts = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const products = await productService.getMyProducts(req.user!.id);
+    res.status(200).json({ success: true, products });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Error fetching products";
+    res.status(500).json({ success: false, message: msg });
+  }
+};
+
+/**
  * @desc    Get a product by ID
  * @route   GET /api/products/:id
  * @access  Public

@@ -33,6 +33,15 @@ export const getProducts = async (filters: {
 };
 
 /**
+ * Returns all products (active and inactive) belonging to the authenticated user.
+ */
+export const getMyProducts = async (userId: string) => {
+  return Product.find({ seller: userId })
+    .populate("brand", "name iconUrl")
+    .sort({ createdAt: -1 });
+};
+
+/**
  * Returns a single active product with populated brand and seller fields.
  * @throws If the product is not found or is inactive
  */

@@ -88,6 +88,8 @@ router.get("/", productController.getProducts);
  *       404:
  *         description: Product not found
  */
+router.get("/mine", authMiddleware, productController.getMyProducts);
+
 router.get("/:id", productController.getProductById);
 
 /**
