@@ -7,11 +7,14 @@ const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 /** Returns "admin" if the email is listed in ADMIN_EMAILS, otherwise returns the stored role. */
 const getEffectiveRole = (email: string, role: string): string => {
-  const adminEmails = (process.env.ADMIN_EMAILS ?? "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  return adminEmails.includes(email.toLowerCase()) ? "admin" : role;
+  const raw = process.env.ADMIN_EMAILS ?? "";
+  const adminEmails = raw.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+  const isAdmin = adminEmails.includes(email.toLowerCase());
+  console.log("[getEffectiveRole] email:", email);
+  console.log("[getEffectiveRole] ADMIN_EMAILS raw:", raw);
+  console.log("[getEffectiveRole] adminEmails array:", adminEmails);
+  console.log("[getEffectiveRole] match:", isAdmin, "→ role:", isAdmin ? "admin" : role);
+  return isAdmin ? "admin" : role;
 };
 
 /**
