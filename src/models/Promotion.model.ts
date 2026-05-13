@@ -1,4 +1,4 @@
-import { Schema, model, Document } from "mongoose";
+import { Schema, model, Document, Types } from "mongoose";
 
 export type PromotionType = "offer" | "new_store";
 
@@ -7,6 +7,7 @@ export interface IPromotion extends Document {
   type: PromotionType;
   isActive: boolean;
   order: number;
+  linkedStoreId?: Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -29,6 +30,11 @@ const promotionSchema = new Schema<IPromotion>(
     order: {
       type: Number,
       default: 0,
+    },
+    linkedStoreId: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      required: false,
     },
   },
   { timestamps: true }

@@ -30,14 +30,14 @@ export const createPromotion = async (req: Request, res: Response): Promise<void
       return;
     }
 
-    const { type, order } = req.body;
+    const { type, order, linkedStoreId } = req.body;
     if (!type) {
       res.status(400).json({ success: false, message: "type is required (offer | new_store)" });
       return;
     }
 
     const promotion = await promotionService.createPromotion(
-      { type: type as PromotionType, order: order ? Number(order) : undefined },
+      { type: type as PromotionType, order: order ? Number(order) : undefined, linkedStoreId },
       imageFile
     );
     res.status(201).json({ success: true, promotion });

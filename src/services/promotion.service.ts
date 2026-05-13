@@ -4,9 +4,14 @@ import { uploadToCloudinary, deleteFromCloudinary } from "../config/cloudinary";
 
 const MAX_ACTIVE_PROMOTIONS = 4;
 
-/** Returns all active promotions sorted by order ascending. */
+/** Returns all active promotions sorted by order ascending. Populates linkedStoreId for new_store promotions. */
 export const getPromotions = async () => {
-  return Promotion.find({ isActive: true }).sort({ order: 1 });
+  return Promotion.find({ isActive: true })
+    .sort({ order: 1 })
+    .populate({
+      path: "linkedStoreId",
+      select: "storeInfo.storeName storeInfo.bannerImage storeInfo.whatsappNumber storeInfo.startDate",
+    });
 };
 
 /**
@@ -14,7 +19,7 @@ export const getPromotions = async () => {
  * @throws If there are already 4 active promotions or no image file is provided
  */
 export const createPromotion = async (
-  data: { type: PromotionType; order?: number },
+  data: { type: PromotionType; order?: number; linkedStoreId?: string },
   imageFile: Express.Multer.File
 ) => {
   const activeCount = await Promotion.countDocuments({ isActive: true });
@@ -30,6 +35,7 @@ export const createPromotion = async (
     imageUrl,
     type: data.type,
     order: data.order ?? 0,
+    ...(data.linkedStoreId && { linkedStoreId: data.linkedStoreId }),
   });
 };
 
