@@ -1,6 +1,27 @@
 import { Request, Response } from "express";
 import * as userService from "../services/user.service";
 
+/**
+ * @desc    Update the authenticated user's name and/or avatar
+ * @route   PUT /api/users/me
+ * @access  Private
+ */
+export const updateProfile = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const avatarFile = req.file as Express.Multer.File | undefined;
+    const user = await userService.updateProfile(
+      req.user!.id,
+      { name: req.body.name },
+      avatarFile
+    );
+    res.status(200).json({ success: true, user });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Error updating profile";
+    const status = msg === "User not found" ? 404 : 500;
+    res.status(status).json({ success: false, message: msg });
+  }
+};
+
 export const getSellers = async (_req: Request, res: Response): Promise<void> => {
   try {
     const sellers = await userService.getSellers();
@@ -18,6 +39,54 @@ export const suspendUser = async (req: Request, res: Response): Promise<void> =>
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : "Error updating user";
     const status = msg === "User not found" ? 404 : 500;
+    res.status(status).json({ success: false, message: msg });
+  }
+};
+
+/**
+ * @desc    Pause a seller (sets sellerStatus to "paused" and isActive to false)
+ * @route   PATCH /api/users/:id/pause
+ * @access  Private/Admin
+ */
+export const pauseSeller = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const user = await userService.pauseSeller(req.params.id as string);
+    res.status(200).json({ success: true, user });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Error pausing seller";
+    const status = msg === "User not found" ? 404 : msg === "User is not a seller" ? 400 : 500;
+    res.status(status).json({ success: false, message: msg });
+  }
+};
+
+/**
+ * @desc    Reactivate a paused seller (restores sellerStatus to "approved" and isActive to true)
+ * @route   PATCH /api/users/:id/reactivate
+ * @access  Private/Admin
+ */
+export const reactivateSeller = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const user = await userService.reactivateSeller(req.params.id as string);
+    res.status(200).json({ success: true, user });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Error reactivating seller";
+    const status = msg === "User not found" ? 404 : msg === "Seller is not paused" ? 400 : 500;
+    res.status(status).json({ success: false, message: msg });
+  }
+};
+
+/**
+ * @desc    Degrade a seller back to buyer (clears seller role, status, and store info)
+ * @route   DELETE /api/users/:id/seller
+ * @access  Private/Admin
+ */
+export const degradeSeller = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const user = await userService.degradeSeller(req.params.id as string);
+    res.status(200).json({ success: true, user });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Error degrading seller";
+    const status = msg === "User not found" ? 404 : msg === "User is not a seller" ? 400 : 500;
     res.status(status).json({ success: false, message: msg });
   }
 };

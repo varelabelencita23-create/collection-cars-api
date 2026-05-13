@@ -75,6 +75,7 @@ const router = Router();
 router.post(
   "/",
   authMiddleware,
+  roleMiddleware("buyer"),
   upload.fields([
     { name: "idDocument", maxCount: 1 },
     { name: "productPhoto1", maxCount: 1 },

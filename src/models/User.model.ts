@@ -4,7 +4,7 @@ import mongoose, { Document, Schema, Types } from "mongoose";
 export type UserRole = "buyer" | "seller" | "admin";
 
 /** Tracks where a user is in the seller approval flow. Defaults to "none". */
-export type SellerStatus = "none" | "pending" | "approved" | "rejected";
+export type SellerStatus = "none" | "pending" | "approved" | "rejected" | "paused";
 
 /** Embedded sub-document stored inside the user; only populated for sellers. */
 interface StoreInfo {
@@ -15,6 +15,8 @@ interface StoreInfo {
   facebookUrl?: string;
   bannerImage?: string;
   catalogPdfUrl?: string;
+  /** Set automatically when the admin approves the seller request. Never editable by the user. */
+  startDate?: Date;
 }
 
 export interface IUser extends Document {
@@ -45,6 +47,7 @@ const storeInfoSchema = new Schema<StoreInfo>(
     facebookUrl: String,
     bannerImage: String,
     catalogPdfUrl: String,
+    startDate: Date,
   },
   { _id: false }
 );
@@ -80,7 +83,7 @@ const userSchema = new Schema<IUser>(
     },
     sellerStatus: {
       type: String,
-      enum: ["none", "pending", "approved", "rejected"],
+      enum: ["none", "pending", "approved", "rejected", "paused"],
       default: "none",
     },
     storeInfo: storeInfoSchema,

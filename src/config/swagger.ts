@@ -14,6 +14,9 @@ const options: swaggerJsdoc.Options = {
       { name: "Products", description: "Collectible car products" },
       { name: "Sellers", description: "Seller requests" },
       { name: "Store", description: "Seller store management" },
+      { name: "Favorites", description: "User favorites" },
+      { name: "Users", description: "User management (admin)" },
+      { name: "Promotions", description: "Banners and promotional content (admin)" },
     ],
     components: {
       securitySchemes: {
@@ -24,6 +27,13 @@ const options: swaggerJsdoc.Options = {
         },
       },
       schemas: {
+        ErrorResponse: {
+          type: "object",
+          properties: {
+            success: { type: "boolean", example: false },
+            message: { type: "string" },
+          },
+        },
         StoreInfo: {
           type: "object",
           properties: {
@@ -34,6 +44,7 @@ const options: swaggerJsdoc.Options = {
             facebookUrl: { type: "string" },
             bannerImage: { type: "string" },
             catalogPdfUrl: { type: "string" },
+            startDate: { type: "string", format: "date-time", description: "Set automatically when the admin approves the seller" },
           },
         },
         User: {
@@ -42,13 +53,17 @@ const options: swaggerJsdoc.Options = {
             _id: { type: "string" },
             name: { type: "string" },
             email: { type: "string", format: "email" },
-            avatar: { type: "string" },
+            avatar: { type: "string", nullable: true },
             role: { type: "string", enum: ["buyer", "seller", "admin"] },
             sellerStatus: {
               type: "string",
-              enum: ["none", "pending", "approved", "rejected"],
+              enum: ["none", "pending", "approved", "rejected", "paused"],
             },
-            storeInfo: { $ref: "#/components/schemas/StoreInfo" },
+            storeInfo: { $ref: "#/components/schemas/StoreInfo", nullable: true },
+            favorites: {
+              type: "array",
+              items: { type: "string", description: "Product ObjectId" },
+            },
             isActive: { type: "boolean" },
             createdAt: { type: "string", format: "date-time" },
             updatedAt: { type: "string", format: "date-time" },
@@ -86,6 +101,18 @@ const options: swaggerJsdoc.Options = {
             brand: { type: "string", description: "Brand ObjectId" },
             seller: { type: "string", description: "Seller (User) ObjectId" },
             isActive: { type: "boolean" },
+            createdAt: { type: "string", format: "date-time" },
+            updatedAt: { type: "string", format: "date-time" },
+          },
+        },
+        Promotion: {
+          type: "object",
+          properties: {
+            _id: { type: "string" },
+            imageUrl: { type: "string" },
+            type: { type: "string", enum: ["offer", "new_store"] },
+            isActive: { type: "boolean" },
+            order: { type: "integer" },
             createdAt: { type: "string", format: "date-time" },
             updatedAt: { type: "string", format: "date-time" },
           },

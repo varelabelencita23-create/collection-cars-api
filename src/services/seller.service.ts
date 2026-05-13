@@ -82,6 +82,7 @@ export const approveRequest = async (requestId: string) => {
   await User.findByIdAndUpdate(request.user, {
     role: "seller",
     sellerStatus: "approved",
+    "storeInfo.startDate": new Date(),
   });
 
   return request;

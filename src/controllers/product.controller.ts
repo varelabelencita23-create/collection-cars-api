@@ -8,10 +8,12 @@ import * as productService from "../services/product.service";
  */
 export const getProducts = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { brand, seller, page, limit } = req.query;
+    const { brand, seller, search, model, page, limit } = req.query;
     const result = await productService.getProducts({
       brand: typeof brand === "string" ? brand : undefined,
       seller: typeof seller === "string" ? seller : undefined,
+      search: typeof search === "string" ? search : undefined,
+      model: typeof model === "string" ? model : undefined,
       page: page ? Number(page) : 1,
       limit: limit ? Number(limit) : 12,
     });
@@ -19,6 +21,22 @@ export const getProducts = async (req: Request, res: Response): Promise<void> =>
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : "Error fetching products";
     res.status(500).json({ success: false, message: msg });
+  }
+};
+
+/**
+ * @desc    Get products similar to a given product (same brand + category)
+ * @route   GET /api/products/similar/:id
+ * @access  Public
+ */
+export const getSimilarProducts = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const products = await productService.getSimilarProducts(req.params.id as string);
+    res.status(200).json({ success: true, products });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Error fetching similar products";
+    const status = msg === "Product not found" ? 404 : 500;
+    res.status(status).json({ success: false, message: msg });
   }
 };
 

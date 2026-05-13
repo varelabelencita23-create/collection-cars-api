@@ -9,16 +9,16 @@ export const roleMiddleware = (...allowedRoles: string[]) => {
   return (req: Request, res: Response, next: NextFunction) => {
     try {
       if (!req.user) {
-        return res.status(401).json({ message: "Unauthorized" });
+        return res.status(401).json({ success: false, message: "Unauthorized" });
       }
 
       if (!allowedRoles.includes(req.user.role)) {
-        return res.status(403).json({ message: "Forbidden" });
+        return res.status(403).json({ success: false, message: "Forbidden" });
       }
 
       next();
     } catch (error) {
-      return res.status(500).json({ message: "Role middleware error" });
+      return res.status(500).json({ success: false, message: "Role middleware error" });
     }
   };
 };

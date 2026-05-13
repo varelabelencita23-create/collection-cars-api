@@ -5,19 +5,25 @@ import { uploadToCloudinary } from "../config/cloudinary";
  * Returns a paginated list of active products with populated brand and seller fields.
  * @param filters.brand - Filter by brand ObjectId
  * @param filters.seller - Filter by seller ObjectId
+ * @param filters.search - Case-insensitive partial match on title
+ * @param filters.model - Exact match on model field
  * @param filters.page - Page number (default 1)
  * @param filters.limit - Results per page (default 12)
  */
 export const getProducts = async (filters: {
   brand?: string;
   seller?: string;
+  search?: string;
+  model?: string;
   page?: number;
   limit?: number;
 }) => {
-  const { brand, seller, page = 1, limit = 12 } = filters;
+  const { brand, seller, search, model, page = 1, limit = 12 } = filters;
   const query: Record<string, unknown> = { isActive: true };
   if (brand) query.brand = brand;
   if (seller) query.seller = seller;
+  if (search) query.title = { $regex: search, $options: "i" };
+  if (model) query.model = model;
 
   const [products, total] = await Promise.all([
     Product.find(query)
@@ -30,6 +36,30 @@ export const getProducts = async (filters: {
   ]);
 
   return { products, total, page, pages: Math.ceil(total / limit) };
+};
+
+/**
+ * Returns up to 6 active products similar to the given product.
+ * Similarity criteria: same brand (required) + same category (when present),
+ * excluding the product itself.
+ * @throws If the reference product is not found or inactive
+ */
+export const getSimilarProducts = async (id: string) => {
+  const product = await Product.findById(id);
+  if (!product || !product.isActive) throw new Error("Product not found");
+
+  const query: Record<string, unknown> = {
+    _id: { $ne: product._id },
+    brand: product.brand,
+    isActive: true,
+  };
+  if (product.category) query.category = product.category;
+
+  return Product.find(query)
+    .populate("brand", "name iconUrl")
+    .populate("seller", "name storeInfo")
+    .limit(6)
+    .sort({ createdAt: -1 });
 };
 
 /**

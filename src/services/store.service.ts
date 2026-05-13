@@ -11,6 +11,8 @@ export const getAllStores = async () => {
 
 /**
  * Returns a single seller's public profile and their active products.
+ * Soft-migration: sets storeInfo.startDate to now for sellers approved before
+ * this field was introduced (runs only once per seller, no-op afterwards).
  * @throws If the seller is not found
  */
 export const getStoreById = async (storeId: string) => {
@@ -20,12 +22,23 @@ export const getStoreById = async (storeId: string) => {
     isActive: true,
   }).select("_id name avatar storeInfo createdAt");
   if (!store) throw new Error("Store not found");
+
+  if (!store.storeInfo?.startDate) {
+    await User.updateOne(
+      { _id: storeId, "storeInfo.startDate": { $exists: false } },
+      { $set: { "storeInfo.startDate": new Date() } }
+    );
+    if (store.storeInfo) store.storeInfo.startDate = new Date();
+  }
+
   const products = await Product.find({ seller: storeId, isActive: true });
   return { store, products };
 };
 
 /**
  * Returns the seller's store-related fields (storeInfo, avatar, sellerStatus).
+ * Soft-migration: sets storeInfo.startDate to now for sellers approved before
+ * this field was introduced (runs only once per seller, no-op afterwards).
  * @throws If the user is not found
  */
 export const getMyStore = async (userId: string) => {
@@ -33,6 +46,15 @@ export const getMyStore = async (userId: string) => {
     "name email avatar storeInfo sellerStatus"
   );
   if (!user) throw new Error("User not found");
+
+  if (!user.storeInfo?.startDate) {
+    await User.updateOne(
+      { _id: userId, "storeInfo.startDate": { $exists: false } },
+      { $set: { "storeInfo.startDate": new Date() } }
+    );
+    if (user.storeInfo) user.storeInfo.startDate = new Date();
+  }
+
   return user;
 };
 

@@ -3,6 +3,7 @@ import * as productController from "../controllers/product.controller";
 import { authMiddleware } from "../middleware/auth.middleware";
 import { roleMiddleware } from "../middleware/role.middleware";
 import { upload } from "../middleware/upload.middleware";
+import { appOriginMiddleware } from "../middleware/appOrigin.middleware";
 
 const router = Router();
 
@@ -24,6 +25,16 @@ const router = Router();
  *         schema:
  *           type: string
  *         description: Filter by seller ObjectId
+ *       - in: query
+ *         name: search
+ *         schema:
+ *           type: string
+ *         description: Case-insensitive partial match on product title
+ *       - in: query
+ *         name: model
+ *         schema:
+ *           type: string
+ *         description: Exact match on product model
  *       - in: query
  *         name: page
  *         schema:
@@ -89,6 +100,41 @@ router.get("/", productController.getProducts);
  *         description: Product not found
  */
 router.get("/mine", authMiddleware, productController.getMyProducts);
+
+/**
+ * @openapi
+ * /api/products/similar/{id}:
+ *   get:
+ *     tags: [Products]
+ *     summary: Get products similar to a given product
+ *     description: Returns up to 6 active products sharing the same brand and category (category match is applied only when the reference product has one).
+ *     security: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Reference product ObjectId
+ *     responses:
+ *       200:
+ *         description: Array of similar products (max 6)
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 products:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/Product'
+ *       404:
+ *         description: Reference product not found
+ */
+router.get("/similar/:id", productController.getSimilarProducts);
 
 router.get("/:id", productController.getProductById);
 
@@ -157,6 +203,7 @@ router.get("/:id", productController.getProductById);
  */
 router.post(
   "/",
+  appOriginMiddleware,
   authMiddleware,
   roleMiddleware("seller", "admin"),
   upload.array("images", 3),

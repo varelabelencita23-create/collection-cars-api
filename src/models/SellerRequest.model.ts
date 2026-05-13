@@ -13,7 +13,7 @@ export interface ISellerRequest extends Document {
   idDocumentUrl: string;
   /** Exactly 2 Cloudinary URLs; validated at the schema level. */
   productImages: string[];
-  contactName: string;
+  contactName: string;  
   contactEmail: string;
   contactPhone: string;
   status: RequestStatus;

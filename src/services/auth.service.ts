@@ -29,14 +29,21 @@ const generateToken = (user: IUser): string => {
   );
 };
 
-/** Returns a safe subset of the user document, excluding sensitive fields. */
+/**
+ * Returns the full safe user shape for auth responses.
+ * Matches what GET /api/auth/me returns so the frontend always
+ * receives the same object structure regardless of which endpoint it calls.
+ */
 const sanitizeUser = (user: IUser) => ({
   id: user._id,
   name: user.name,
   email: user.email,
   role: getEffectiveRole(user.email, user.role),
   sellerStatus: user.sellerStatus,
-  avatar: user.avatar,
+  avatar: user.avatar ?? null,
+  storeInfo: user.storeInfo ?? null,
+  favorites: user.favorites ?? [],
+  isActive: user.isActive,
 });
 
 /**

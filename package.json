@@ -6,7 +6,8 @@
   "scripts": {
     "build": "node_modules/.bin/tsc --skipLibCheck",
     "start": "node dist/server.js",
-    "dev": "ts-node-dev --respawn --transpile-only server.ts"
+    "dev": "ts-node-dev --respawn --transpile-only server.ts",
+    "export:openapi": "ts-node --compiler-options \"{\\\"module\\\":\\\"commonjs\\\",\\\"target\\\":\\\"ES2020\\\",\\\"esModuleInterop\\\":true,\\\"skipLibCheck\\\":true}\" --transpile-only scripts/export-openapi.ts"
   },
   "keywords": [],
   "author": "",
