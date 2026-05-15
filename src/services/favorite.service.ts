@@ -8,7 +8,7 @@ export const getFavorites = async (userId: string) => {
     match: { isActive: true },
     populate: [
       { path: "brand", select: "name iconUrl" },
-      { path: "seller", select: "name storeInfo.storeName" },
+      { path: "seller", select: "name storeInfo" },
     ],
   });
   return user?.favorites ?? [];
