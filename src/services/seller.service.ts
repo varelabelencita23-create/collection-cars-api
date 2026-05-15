@@ -83,6 +83,7 @@ export const approveRequest = async (requestId: string) => {
     role: "seller",
     sellerStatus: "approved",
     "storeInfo.startDate": new Date(),
+    ...(request.contactPhone ? { "storeInfo.whatsappNumber": request.contactPhone } : {}),
   });
 
   return request;

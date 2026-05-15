@@ -22,6 +22,7 @@ interface StoreInfo {
 export interface IUser extends Document {
   name: string;
   email: string;
+  phone?: string;
   /** Not selected by default — use .select("+password") when needed. */
   password?: string;
   /** Sparse unique index; present only for Google-linked accounts. */
@@ -76,6 +77,10 @@ const userSchema = new Schema<IUser>(
       sparse: true,
     },
     avatar: String,
+    phone: {
+      type: String,
+      trim: true,
+    },
     role: {
       type: String,
       enum: ["buyer", "seller", "admin"],

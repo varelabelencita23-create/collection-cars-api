@@ -81,7 +81,7 @@ export const degradeSeller = async (id: string) => {
  */
 export const updateProfile = async (
   userId: string,
-  data: { name?: string },
+  data: { name?: string; phone?: string },
   avatarFile?: Express.Multer.File
 ) => {
   const user = await User.findById(userId);
@@ -89,6 +89,10 @@ export const updateProfile = async (
 
   if (data.name?.trim()) {
     user.name = data.name.trim();
+  }
+
+  if (data.phone !== undefined) {
+    user.phone = data.phone.trim() || undefined;
   }
 
   if (avatarFile) {

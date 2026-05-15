@@ -75,3 +75,12 @@ export const getMe = async (req: Request, res: Response): Promise<void> => {
     res.status(404).json({ success: false, message: msg });
   }
 };
+
+/**
+ * @desc    Logout (JWT is stateless — client drops the token)
+ * @route   POST /api/auth/logout
+ * @access  Private
+ */
+export const logout = (_req: Request, res: Response): void => {
+  res.status(200).json({ success: true, message: "Logged out successfully" });
+};

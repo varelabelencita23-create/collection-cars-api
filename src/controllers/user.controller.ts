@@ -9,9 +9,13 @@ import * as userService from "../services/user.service";
 export const updateProfile = async (req: Request, res: Response): Promise<void> => {
   try {
     const avatarFile = req.file as Express.Multer.File | undefined;
+    const updateData: { name?: string; phone?: string } = {};
+    if (req.body.name !== undefined) updateData.name = req.body.name;
+    if (req.body.phone !== undefined) updateData.phone = req.body.phone;
+
     const user = await userService.updateProfile(
       req.user!.id,
-      { name: req.body.name },
+      updateData,
       avatarFile
     );
     res.status(200).json({ success: true, user });

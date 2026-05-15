@@ -81,6 +81,9 @@ const sellerRequestSchema = new Schema<ISellerRequest>(
   { timestamps: true }
 );
 
+sellerRequestSchema.index({ status: 1, createdAt: -1 });
+sellerRequestSchema.index({ user: 1, status: 1 });
+
 export default mongoose.model<ISellerRequest>(
   "SellerRequest",
   sellerRequestSchema
