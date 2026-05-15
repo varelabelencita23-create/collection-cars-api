@@ -38,6 +38,7 @@ const sanitizeUser = (user: IUser) => ({
   id: user._id,
   name: user.name,
   email: user.email,
+  phone: user.phone ?? null,
   role: getEffectiveRole(user.email, user.role),
   sellerStatus: user.sellerStatus,
   avatar: user.avatar ?? null,

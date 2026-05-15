@@ -12,6 +12,7 @@ const ROUTES = [
   "POST   /api/auth/login",
   "POST   /api/auth/google",
   "GET    /api/auth/me",
+  "POST   /api/auth/logout",
   "GET    /api/brands",
   "POST   /api/brands",
   "PUT    /api/brands/:id",
@@ -30,6 +31,16 @@ const ROUTES = [
   "PUT    /api/seller-requests/:id/reject",
   "GET    /api/stores/me",
   "PUT    /api/stores/me",
+  "PUT    /api/users/me",
+  "GET    /api/users/sellers",
+  "PUT    /api/users/:id/suspend",
+  "PATCH  /api/users/:id/pause",
+  "PATCH  /api/users/:id/reactivate",
+  "DELETE /api/users/:id/seller",
+  "GET    /api/promotions",
+  "POST   /api/promotions",
+  "PUT    /api/promotions/:id",
+  "DELETE /api/promotions/:id",
 ];
 
 const start = async () => {
