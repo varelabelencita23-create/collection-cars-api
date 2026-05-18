@@ -18,6 +18,24 @@ export const getPromotions = async (_req: Request, res: Response): Promise<void>
 };
 
 /**
+ * @desc    Get ALL promotions (active + inactive) for admin management
+ * @route   GET /api/promotions/admin/all
+ * @access  Private/Admin
+ */
+export const getAdminPromotions = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { type } = req.query;
+    const promotions = await promotionService.getAllPromotions(
+      typeof type === "string" ? type : undefined
+    );
+    res.status(200).json({ success: true, promotions });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Error fetching promotions";
+    res.status(200).json({ success: true, promotions: [] });
+  }
+};
+
+/**
  * @desc    Create a promotion (image upload to Cloudinary)
  * @route   POST /api/promotions
  * @access  Private/Admin
@@ -42,6 +60,7 @@ export const createPromotion = async (req: Request, res: Response): Promise<void
     );
     res.status(201).json({ success: true, promotion });
   } catch (error: unknown) {
+    console.error("[createPromotion]", error);
     const msg = error instanceof Error ? error.message : "Error creating promotion";
     const status = msg.startsWith("Maximum") ? 409 : 400;
     res.status(status).json({ success: false, message: msg });

@@ -9,15 +9,39 @@ import * as userService from "../services/user.service";
 export const updateProfile = async (req: Request, res: Response): Promise<void> => {
   try {
     const avatarFile = req.file as Express.Multer.File | undefined;
-    const updateData: { name?: string; phone?: string } = {};
+    const updateData: { name?: string; phone?: string; email?: string; whatsappNumber?: string } = {};
     if (req.body.name !== undefined) updateData.name = req.body.name;
     if (req.body.phone !== undefined) updateData.phone = req.body.phone;
+    if (req.body.email !== undefined) updateData.email = req.body.email;
+    if (req.body.whatsappNumber !== undefined) updateData.whatsappNumber = req.body.whatsappNumber;
 
-    const user = await userService.updateProfile(
-      req.user!.id,
-      updateData,
-      avatarFile
-    );
+    const user = await userService.updateProfile(req.user!.id, updateData, avatarFile);
+    res.status(200).json({ success: true, user });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Error updating profile";
+    const status = msg === "User not found" ? 404 : 500;
+    res.status(status).json({ success: false, message: msg });
+  }
+};
+
+/**
+ * @desc    Update a user's own profile by ID (PATCH /api/users/:id)
+ * @access  Private — only the owner or an admin may update
+ */
+export const updateProfileById = async (req: Request, res: Response): Promise<void> => {
+  try {
+    if (req.user!.id !== req.params.id && req.user!.role !== "admin") {
+      res.status(403).json({ success: false, message: "Forbidden" });
+      return;
+    }
+    const avatarFile = req.file as Express.Multer.File | undefined;
+    const updateData: { name?: string; phone?: string; email?: string; whatsappNumber?: string } = {};
+    if (req.body.name !== undefined) updateData.name = req.body.name;
+    if (req.body.phone !== undefined) updateData.phone = req.body.phone;
+    if (req.body.email !== undefined) updateData.email = req.body.email;
+    if (req.body.whatsappNumber !== undefined) updateData.whatsappNumber = req.body.whatsappNumber;
+
+    const user = await userService.updateProfile(req.params.id as string, updateData, avatarFile);
     res.status(200).json({ success: true, user });
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : "Error updating profile";

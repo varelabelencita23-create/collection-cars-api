@@ -74,3 +74,54 @@ export const rejectRequest = async (req: Request, res: Response): Promise<void> 
     res.status(status).json({ success: false, message: msg });
   }
 };
+
+/**
+ * @desc    Pause an approved seller (hides their products)
+ * @route   PATCH /api/seller-requests/:id/pause
+ * @access  Private/Admin
+ */
+export const pauseSeller = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const result = await sellerService.pauseSeller(req.params.id as string);
+    res.status(200).json({ success: true, ...result });
+  } catch (error: unknown) {
+    console.error("[pauseSeller]", req.params.id, error);
+    const msg = error instanceof Error ? error.message : "Error pausing seller";
+    const status = msg === "Request not found" || msg === "User not found" ? 404 : 400;
+    res.status(status).json({ success: false, message: msg });
+  }
+};
+
+/**
+ * @desc    Reactivate a paused seller (re-shows their products)
+ * @route   PATCH /api/seller-requests/:id/reactivate
+ * @access  Private/Admin
+ */
+export const reactivateSeller = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const result = await sellerService.reactivateSeller(req.params.id as string);
+    res.status(200).json({ success: true, ...result });
+  } catch (error: unknown) {
+    console.error("[reactivateSeller]", req.params.id, error);
+    const msg = error instanceof Error ? error.message : "Error reactivating seller";
+    const status = msg === "Request not found" || msg === "User not found" ? 404 : 400;
+    res.status(status).json({ success: false, message: msg });
+  }
+};
+
+/**
+ * @desc    Soft-delete a seller and all their products
+ * @route   DELETE /api/seller-requests/:id
+ * @access  Private/Admin
+ */
+export const deleteSeller = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const result = await sellerService.deleteSeller(req.params.id as string);
+    res.status(200).json({ success: true, ...result });
+  } catch (error: unknown) {
+    console.error("[deleteSeller]", req.params.id, error);
+    const msg = error instanceof Error ? error.message : "Error deleting seller";
+    const status = msg === "Request not found" ? 404 : 400;
+    res.status(status).json({ success: false, message: msg });
+  }
+};

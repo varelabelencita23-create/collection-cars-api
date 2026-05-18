@@ -1,12 +1,16 @@
 import User from "../models/User.model";
 import Product from "../models/Product.model";
-import { uploadToCloudinary } from "../config/cloudinary";
+import { uploadToCloudinary, deleteFromCloudinary } from "../config/cloudinary";
 
-/** Returns all active sellers with public store fields. */
+/** Returns all active, non-paused sellers with public store fields + computed hasActivePromo. */
 export const getAllStores = async () => {
-  return User.find({ role: "seller", isActive: true }).select(
-    "_id name avatar storeInfo createdAt"
-  );
+  const stores = await User.find({ role: "seller", isActive: true, sellerStatus: { $ne: "paused" } })
+    .select("_id name avatar storeInfo createdAt")
+    .lean();
+  return stores.map(s => ({
+    ...s,
+    hasActivePromo: !!(s.storeInfo?.promoImage),
+  }));
 };
 
 /**
@@ -20,7 +24,8 @@ export const getStoreById = async (storeId: string) => {
     _id: storeId,
     role: "seller",
     isActive: true,
-  }).select("_id name avatar storeInfo createdAt");
+    sellerStatus: { $ne: "paused" },
+  }).select("_id name phone avatar storeInfo createdAt");
   if (!store) throw new Error("Store not found");
 
   if (!store.storeInfo?.startDate) {
@@ -31,7 +36,10 @@ export const getStoreById = async (storeId: string) => {
     if (store.storeInfo) store.storeInfo.startDate = new Date();
   }
 
-  const products = await Product.find({ seller: storeId, isActive: true });
+  const products = await Product.find({ seller: storeId, isActive: true })
+    .populate("brand", "name iconUrl")
+    .populate("seller", "name avatar storeInfo")
+    .sort({ createdAt: -1 });
   return { store, products };
 };
 
@@ -99,4 +107,54 @@ export const updateMyStore = async (
 
   if (!user) throw new Error("User not found");
   return user.storeInfo;
+};
+
+const PROMO_LIMIT = 10;
+
+/**
+ * Sets a promotional image for a store (admin only).
+ * Validates the 10-store limit. Replaces existing image if present.
+ * @throws "Store not found" | "Maximum 10 stores with promo image already reached"
+ */
+export const setStorePromoImage = async (
+  storeId: string,
+  imageFile: Express.Multer.File
+) => {
+  const store = await User.findOne({ _id: storeId, role: "seller" }).select(
+    "storeInfo.promoImage"
+  );
+  if (!store) throw new Error("Store not found");
+
+  if (!store.storeInfo?.promoImage) {
+    const count = await User.countDocuments({
+      role: "seller",
+      "storeInfo.promoImage": { $exists: true, $nin: [null, ""] },
+    });
+    if (count >= PROMO_LIMIT)
+      throw new Error(`Maximum ${PROMO_LIMIT} stores with promo image already reached`);
+  } else {
+    await deleteFromCloudinary(store.storeInfo.promoImage);
+  }
+
+  const url = await uploadToCloudinary(imageFile.buffer, "store-promos");
+  await User.updateOne({ _id: storeId }, { $set: { "storeInfo.promoImage": url } });
+  return url;
+};
+
+/**
+ * Deletes the promotional image of a store (admin only).
+ * @throws "Store not found" | "No promo image to delete"
+ */
+export const deleteStorePromoImage = async (storeId: string) => {
+  const store = await User.findOne({ _id: storeId, role: "seller" }).select(
+    "storeInfo.promoImage"
+  );
+  if (!store) throw new Error("Store not found");
+  if (!store.storeInfo?.promoImage) throw new Error("No promo image to delete");
+
+  await deleteFromCloudinary(store.storeInfo.promoImage);
+  await User.updateOne(
+    { _id: storeId },
+    { $unset: { "storeInfo.promoImage": "" } }
+  );
 };

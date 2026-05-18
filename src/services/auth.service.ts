@@ -51,12 +51,12 @@ const sanitizeUser = (user: IUser) => ({
  * Creates a new user account with a hashed password.
  * @throws If the email is already registered
  */
-export const register = async (name: string, email: string, password: string) => {
+export const register = async (name: string, email: string, password: string, phone: string) => {
   const existing = await User.findOne({ email });
   if (existing) throw new Error("Email already registered");
 
-  const hashedPassword = await bcrypt.hash(password, 10);
-  const user = await User.create({ name, email, password: hashedPassword });
+  const hashedPassword = await bcrypt.hash(password, 8);
+  const user = await User.create({ name, email, password: hashedPassword, phone });
 
   return { token: generateToken(user), user: sanitizeUser(user) };
 };
@@ -68,10 +68,11 @@ export const register = async (name: string, email: string, password: string) =>
 export const login = async (email: string, password: string) => {
   const user = await User.findOne({ email }).select("+password");
   if (!user || !user.password) throw new Error("Invalid credentials");
+  // Check isActive before bcrypt.compare to short-circuit without the hash cost
+  if (!user.isActive) throw new Error("Account deactivated");
 
   const valid = await bcrypt.compare(password, user.password);
   if (!valid) throw new Error("Invalid credentials");
-  if (!user.isActive) throw new Error("Account deactivated");
 
   return { token: generateToken(user), user: sanitizeUser(user) };
 };
@@ -79,12 +80,21 @@ export const login = async (email: string, password: string) => {
 /**
  * Verifies a Google ID token and signs in or creates the linked account.
  * Links the Google ID to an existing email-based account if one is found.
+ * Accepts tokens from web, Android, and iOS OAuth clients (multi-audience).
+ * Returns requiresPhone: true when the user has no phone number saved.
  * @throws If the token is invalid or the account is deactivated
  */
 export const googleAuth = async (idToken: string) => {
+  // Accept tokens from web, Android, and iOS OAuth clients
+  const audiences = [
+    process.env.GOOGLE_CLIENT_ID,
+    process.env.GOOGLE_CLIENT_ID_ANDROID,
+    process.env.GOOGLE_CLIENT_ID_IOS,
+  ].filter(Boolean) as string[];
+
   const ticket = await client.verifyIdToken({
     idToken,
-    audience: process.env.GOOGLE_CLIENT_ID,
+    audience: audiences.length ? audiences : undefined,
   });
 
   const payload = ticket.getPayload();
@@ -101,15 +111,20 @@ export const googleAuth = async (idToken: string) => {
       googleId: payload.sub,
       avatar: payload.picture,
     });
-  } else if (!user.googleId) {
-    user.googleId = payload.sub;
-    if (!user.avatar && payload.picture) user.avatar = payload.picture;
-    await user.save();
+  } else {
+    let needsSave = false;
+    if (!user.googleId) { user.googleId = payload.sub; needsSave = true; }
+    if (!user.avatar && payload.picture) { user.avatar = payload.picture; needsSave = true; }
+    if (needsSave) await user.save();
   }
 
   if (!user.isActive) throw new Error("Account deactivated");
 
-  return { token: generateToken(user), user: sanitizeUser(user) };
+  return {
+    token: generateToken(user),
+    user: sanitizeUser(user),
+    requiresPhone: !user.phone,
+  };
 };
 
 /**

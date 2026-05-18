@@ -1,4 +1,5 @@
 import Product from "../models/Product.model";
+import User from "../models/User.model";
 import { uploadToCloudinary } from "../config/cloudinary";
 
 /**
@@ -18,12 +19,28 @@ export const getProducts = async (filters: {
   page?: number;
   limit?: number;
 }) => {
-  const { brand, seller, search, model, page = 1, limit = 12 } = filters;
+  const { brand, seller, search, model, page = 1, limit = 20 } = filters;
   const query: Record<string, unknown> = { isActive: true };
+
   if (brand) query.brand = brand;
-  if (seller) query.seller = seller;
   if (search) query.title = { $regex: search, $options: "i" };
   if (model) query.model = model;
+
+  // Only show products from sellers that are active and not paused
+  const activeSellerIds = await User.find({
+    role: "seller",
+    isActive: true,
+    sellerStatus: { $ne: "paused" },
+  }).distinct("_id");
+
+  if (seller) {
+    // Store page: skip entirely if seller is paused or deleted
+    const isActive = activeSellerIds.some((id) => id.toString() === seller);
+    if (!isActive) return { products: [], total: 0, page, pages: 0 };
+    query.seller = seller;
+  } else {
+    query.seller = { $in: activeSellerIds };
+  }
 
   const [products, total] = await Promise.all([
     Product.find(query)

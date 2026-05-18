@@ -51,6 +51,13 @@ router.put(
   userController.updateProfile
 );
 
+router.patch(
+  "/:id",
+  authMiddleware,
+  upload.single("avatar"),
+  userController.updateProfileById
+);
+
 /**
  * @openapi
  * /api/users/sellers:

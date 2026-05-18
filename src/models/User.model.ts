@@ -17,6 +17,8 @@ interface StoreInfo {
   catalogPdfUrl?: string;
   /** Set automatically when the admin approves the seller request. Never editable by the user. */
   startDate?: Date;
+  /** Promotional image set by admin. Max 10 stores may have this active at once. */
+  promoImage?: string;
 }
 
 export interface IUser extends Document {
@@ -49,6 +51,7 @@ const storeInfoSchema = new Schema<StoreInfo>(
     bannerImage: String,
     catalogPdfUrl: String,
     startDate: Date,
+    promoImage: String,
   },
   { _id: false }
 );

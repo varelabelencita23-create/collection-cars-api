@@ -1,5 +1,6 @@
 import SellerRequest from "../models/SellerRequest.model";
 import User from "../models/User.model";
+import Product from "../models/Product.model";
 import { uploadToCloudinary } from "../config/cloudinary";
 
 /**
@@ -62,7 +63,7 @@ export const getAllRequests = async (status?: string) => {
   const query: Record<string, unknown> = {};
   if (status) query.status = status;
   return SellerRequest.find(query)
-    .populate("user", "name email avatar")
+    .populate("user", "name email avatar sellerStatus isActive")
     .sort({ createdAt: -1 });
 };
 
@@ -106,4 +107,56 @@ export const rejectRequest = async (requestId: string, comment?: string) => {
   await User.findByIdAndUpdate(request.user, { sellerStatus: "rejected" });
 
   return request;
+};
+
+/**
+ * Pauses an approved seller: sets sellerStatus to "paused" and hides all their products.
+ * @throws If the request or user is not found, not approved, or already deleted
+ */
+export const pauseSeller = async (requestId: string) => {
+  const request = await SellerRequest.findById(requestId);
+  if (!request) throw new Error("Request not found");
+  if (request.status !== "approved") throw new Error("Seller is not approved");
+
+  const user = await User.findById(request.user);
+  if (!user) throw new Error("User not found");
+  if (user.isActive === false) throw new Error("Seller already deleted");
+
+  await User.findByIdAndUpdate(request.user, { sellerStatus: "paused" });
+  await Product.updateMany({ seller: request.user }, { isActive: false });
+
+  return { sellerStatus: "paused", isActive: true };
+};
+
+/**
+ * Reactivates a paused seller: sets sellerStatus back to "approved" and shows all their products.
+ * @throws If the request or user is not found, not approved, or deleted
+ */
+export const reactivateSeller = async (requestId: string) => {
+  const request = await SellerRequest.findById(requestId);
+  if (!request) throw new Error("Request not found");
+  if (request.status !== "approved") throw new Error("Seller is not approved");
+
+  const user = await User.findById(request.user);
+  if (!user) throw new Error("User not found");
+  if (user.isActive === false) throw new Error("Seller is deleted");
+
+  await User.findByIdAndUpdate(request.user, { sellerStatus: "approved" });
+  await Product.updateMany({ seller: request.user }, { isActive: true });
+
+  return { sellerStatus: "approved", isActive: true };
+};
+
+/**
+ * Soft-deletes a seller: sets user isActive to false and hides all their products.
+ * @throws If the request is not found
+ */
+export const deleteSeller = async (requestId: string) => {
+  const request = await SellerRequest.findById(requestId);
+  if (!request) throw new Error("Request not found");
+
+  await User.findByIdAndUpdate(request.user, { isActive: false });
+  await Product.updateMany({ seller: request.user }, { isActive: false });
+
+  return { isActive: false };
 };

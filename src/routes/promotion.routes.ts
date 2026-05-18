@@ -31,6 +31,13 @@ const router = Router();
  */
 router.get("/", promotionController.getPromotions);
 
+router.get(
+  "/admin/all",
+  authMiddleware,
+  roleMiddleware("admin"),
+  promotionController.getAdminPromotions
+);
+
 /**
  * @openapi
  * /api/promotions:
@@ -82,7 +89,16 @@ router.post(
   "/",
   authMiddleware,
   roleMiddleware("admin"),
-  upload.single("image"),
+  (req, res, next) => {
+    upload.single("image")(req, res, (err) => {
+      if (err) {
+        console.error("[upload] multer error:", err);
+        res.status(400).json({ success: false, message: err.message ?? "File upload error" });
+        return;
+      }
+      next();
+    });
+  },
   promotionController.createPromotion
 );
 
@@ -176,6 +192,13 @@ router.patch(
  */
 router.delete(
   "/:id",
+  authMiddleware,
+  roleMiddleware("admin"),
+  promotionController.deletePromotion
+);
+
+router.delete(
+  "/store/:id",
   authMiddleware,
   roleMiddleware("admin"),
   promotionController.deletePromotion

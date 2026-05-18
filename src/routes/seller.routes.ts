@@ -220,4 +220,25 @@ router.put(
   sellerController.rejectRequest
 );
 
+router.patch(
+  "/:id/pause",
+  authMiddleware,
+  roleMiddleware("admin"),
+  sellerController.pauseSeller
+);
+
+router.patch(
+  "/:id/reactivate",
+  authMiddleware,
+  roleMiddleware("admin"),
+  sellerController.reactivateSeller
+);
+
+router.delete(
+  "/:id",
+  authMiddleware,
+  roleMiddleware("admin"),
+  sellerController.deleteSeller
+);
+
 export default router;

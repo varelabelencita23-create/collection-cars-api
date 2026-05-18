@@ -65,3 +65,43 @@ export const updateMyStore = async (req: Request, res: Response): Promise<void> 
     res.status(400).json({ success: false, message: msg });
   }
 };
+
+/**
+ * @desc    Set promo image for a store (admin only, max 10 stores)
+ * @route   POST /api/stores/:id/promo-image
+ * @access  Private/Admin
+ */
+export const setStorePromoImage = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const imageFile = req.file as Express.Multer.File | undefined;
+    if (!imageFile) {
+      res.status(400).json({ success: false, message: "Image file is required" });
+      return;
+    }
+    const promoImage = await storeService.setStorePromoImage(req.params.id as string, imageFile);
+    res.status(200).json({ success: true, promoImage });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Error setting promo image";
+    const status =
+      msg === "Store not found" ? 404 :
+      msg.startsWith("Maximum") ? 409 : 400;
+    res.status(status).json({ success: false, message: msg });
+  }
+};
+
+/**
+ * @desc    Delete promo image for a store (admin only)
+ * @route   DELETE /api/stores/:id/promo-image
+ * @access  Private/Admin
+ */
+export const deleteStorePromoImage = async (req: Request, res: Response): Promise<void> => {
+  try {
+    await storeService.deleteStorePromoImage(req.params.id as string);
+    res.status(200).json({ success: true, message: "Promo image deleted" });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Error deleting promo image";
+    const status =
+      msg === "Store not found" || msg === "No promo image to delete" ? 404 : 500;
+    res.status(status).json({ success: false, message: msg });
+  }
+};

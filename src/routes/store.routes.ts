@@ -152,4 +152,90 @@ router.put(
  */
 router.get("/:id", storeController.getStoreById);
 
+/**
+ * @openapi
+ * /api/stores/{id}/promo-image:
+ *   post:
+ *     tags: [Store]
+ *     summary: Set a promotional image for a store (admin only, max 10 stores)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             required: [image]
+ *             properties:
+ *               image:
+ *                 type: string
+ *                 format: binary
+ *     responses:
+ *       200:
+ *         description: Promo image set
+ *       400:
+ *         description: Missing image file
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Forbidden – admin role required
+ *       404:
+ *         description: Store not found
+ *       409:
+ *         description: Maximum 10 stores with promo image already reached
+ */
+router.post(
+  "/:id/promo-image",
+  authMiddleware,
+  roleMiddleware("admin"),
+  (req, res, next) => {
+    upload.single("image")(req, res, (err) => {
+      if (err) {
+        res.status(400).json({ success: false, message: err.message ?? "File upload error" });
+        return;
+      }
+      next();
+    });
+  },
+  storeController.setStorePromoImage
+);
+
+/**
+ * @openapi
+ * /api/stores/{id}/promo-image:
+ *   delete:
+ *     tags: [Store]
+ *     summary: Delete a store's promotional image (admin only)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Promo image deleted
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Forbidden – admin role required
+ *       404:
+ *         description: Store not found or no promo image
+ */
+router.delete(
+  "/:id/promo-image",
+  authMiddleware,
+  roleMiddleware("admin"),
+  storeController.deleteStorePromoImage
+);
+
 export default router;

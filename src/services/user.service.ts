@@ -3,7 +3,7 @@ import { uploadToCloudinary, deleteFromCloudinary } from "../config/cloudinary";
 
 export const getSellers = async () => {
   return User.find({ role: "seller" }).select(
-    "name email storeInfo.storeName isActive createdAt"
+    "name email storeInfo.storeName storeInfo.promoImage isActive createdAt"
   );
 };
 
@@ -74,36 +74,36 @@ export const degradeSeller = async (id: string) => {
 };
 
 /**
- * Updates the authenticated user's name and/or avatar.
- * If a new avatar file is provided and the user already had one stored in
- * Cloudinary, the old image is deleted before uploading the new one.
- * Returns the updated user without the password field.
+ * Updates the authenticated user's profile fields.
+ * Accepts name, email, phone, whatsappNumber (storeInfo.whatsappNumber), and avatar.
+ * Deletes the previous Cloudinary avatar before uploading the new one.
+ * Uses dot-notation $set to update storeInfo subdoc without clobbering other fields.
  */
 export const updateProfile = async (
   userId: string,
-  data: { name?: string; phone?: string },
+  data: { name?: string; phone?: string; email?: string; whatsappNumber?: string },
   avatarFile?: Express.Multer.File
 ) => {
   const user = await User.findById(userId);
   if (!user) throw new Error("User not found");
 
-  if (data.name?.trim()) {
-    user.name = data.name.trim();
-  }
-
-  if (data.phone !== undefined) {
-    user.phone = data.phone.trim() || undefined;
-  }
+  const setFields: Record<string, unknown> = {};
+  if (data.name?.trim()) setFields.name = data.name.trim();
+  if (data.email?.trim()) setFields.email = data.email.trim().toLowerCase();
+  if (data.phone?.trim()) setFields.phone = data.phone.trim();
+  if (data.whatsappNumber?.trim()) setFields["storeInfo.whatsappNumber"] = data.whatsappNumber.trim();
 
   if (avatarFile) {
-    if (user.avatar) {
-      await deleteFromCloudinary(user.avatar);
-    }
-    user.avatar = await uploadToCloudinary(avatarFile.buffer, "avatars");
+    if (user.avatar) await deleteFromCloudinary(user.avatar);
+    setFields.avatar = await uploadToCloudinary(avatarFile.buffer, "avatars");
   }
 
-  await user.save();
+  const updated = await User.findByIdAndUpdate(
+    userId,
+    { $set: setFields },
+    { new: true, runValidators: true }
+  ).select("-password");
 
-  // password has select:false so it was never loaded — safe to return directly
-  return user;
+  if (!updated) throw new Error("User not found");
+  return updated;
 };

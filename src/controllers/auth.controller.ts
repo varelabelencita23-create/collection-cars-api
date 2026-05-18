@@ -8,12 +8,16 @@ import * as authService from "../services/auth.service";
  */
 export const register = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, password, phone } = req.body;
     if (!name || !email || !password) {
       res.status(400).json({ success: false, message: "name, email and password are required" });
       return;
     }
-    const result = await authService.register(name, email, password);
+    if (!phone) {
+      res.status(400).json({ success: false, message: "phone is required" });
+      return;
+    }
+    const result = await authService.register(name, email, password, phone);
     res.status(201).json({ success: true, ...result });
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : "Register failed";
