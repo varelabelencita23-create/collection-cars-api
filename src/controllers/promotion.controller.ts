@@ -31,7 +31,7 @@ export const getAdminPromotions = async (req: Request, res: Response): Promise<v
     res.status(200).json({ success: true, promotions });
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : "Error fetching promotions";
-    res.status(200).json({ success: true, promotions: [] });
+    res.status(500).json({ success: false, message: msg });
   }
 };
 
@@ -84,6 +84,36 @@ export const updatePromotion = async (req: Request, res: Response): Promise<void
     const msg = error instanceof Error ? error.message : "Error updating promotion";
     const status = msg === "Promotion not found" ? 404 : msg.startsWith("Maximum") ? 409 : 400;
     res.status(status).json({ success: false, message: msg });
+  }
+};
+
+/**
+ * @desc    Get active promotions linked to a specific store
+ * @route   GET /api/promotions/store/:storeId
+ * @access  Public
+ */
+export const getPromotionsByStore = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const promotions = await promotionService.getPromotionsByStore(req.params.storeId as string);
+    res.status(200).json({ success: true, promotions });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Error fetching store promotions";
+    res.status(500).json({ success: false, message: msg });
+  }
+};
+
+/**
+ * @desc    Delete all promotions linked to a store (by storeId) and their Cloudinary images
+ * @route   DELETE /api/promotions/store/:storeId
+ * @access  Private/Admin
+ */
+export const deletePromotionsByStore = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const deleted = await promotionService.deletePromotionsByStore(req.params.storeId as string);
+    res.status(200).json({ success: true, message: `${deleted} promotion(s) deleted` });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Error deleting store promotions";
+    res.status(500).json({ success: false, message: msg });
   }
 };
 

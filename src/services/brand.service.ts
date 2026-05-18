@@ -6,6 +6,16 @@ export const getAllBrands = async () => {
 };
 
 /**
+ * Returns a single brand by ID.
+ * @throws If the brand is not found
+ */
+export const getBrandById = async (id: string) => {
+  const brand = await Brand.findById(id);
+  if (!brand) throw new Error("Brand not found");
+  return brand;
+};
+
+/**
  * Creates a new brand with optional icon and promo image URLs.
  * @throws If a brand with the same name already exists
  */

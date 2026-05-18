@@ -2,7 +2,7 @@ import { Router } from "express";
 import * as promotionController from "../controllers/promotion.controller";
 import { authMiddleware } from "../middleware/auth.middleware";
 import { roleMiddleware } from "../middleware/role.middleware";
-import { upload } from "../middleware/upload.middleware";
+import { uploadSingle } from "../middleware/upload.middleware";
 
 const router = Router();
 
@@ -37,6 +37,8 @@ router.get(
   roleMiddleware("admin"),
   promotionController.getAdminPromotions
 );
+
+router.get("/store/:storeId", promotionController.getPromotionsByStore);
 
 /**
  * @openapi
@@ -90,7 +92,7 @@ router.post(
   authMiddleware,
   roleMiddleware("admin"),
   (req, res, next) => {
-    upload.single("image")(req, res, (err) => {
+    uploadSingle.single("image")(req, res, (err) => {
       if (err) {
         console.error("[upload] multer error:", err);
         res.status(400).json({ success: false, message: err.message ?? "File upload error" });
@@ -198,10 +200,10 @@ router.delete(
 );
 
 router.delete(
-  "/store/:id",
+  "/store/:storeId",
   authMiddleware,
   roleMiddleware("admin"),
-  promotionController.deletePromotion
+  promotionController.deletePromotionsByStore
 );
 
 export default router;

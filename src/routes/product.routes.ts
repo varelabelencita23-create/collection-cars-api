@@ -2,7 +2,7 @@ import { Router } from "express";
 import * as productController from "../controllers/product.controller";
 import { authMiddleware } from "../middleware/auth.middleware";
 import { roleMiddleware } from "../middleware/role.middleware";
-import { upload } from "../middleware/upload.middleware";
+import { uploadMultiple } from "../middleware/upload.middleware";
 import { appOriginMiddleware } from "../middleware/appOrigin.middleware";
 
 const router = Router();
@@ -206,7 +206,7 @@ router.post(
   appOriginMiddleware,
   authMiddleware,
   roleMiddleware("seller", "admin"),
-  upload.array("images", 3),
+  uploadMultiple.array("images", 3),
   productController.createProduct
 );
 
@@ -275,7 +275,7 @@ router.put(
   "/:id",
   authMiddleware,
   roleMiddleware("seller", "admin"),
-  upload.array("images", 3),
+  uploadMultiple.array("images", 3),
   productController.updateProduct
 );
 

@@ -18,6 +18,10 @@ export const updateProfile = async (req: Request, res: Response): Promise<void> 
     const user = await userService.updateProfile(req.user!.id, updateData, avatarFile);
     res.status(200).json({ success: true, user });
   } catch (error: unknown) {
+    if ((error as { code?: number }).code === 11000) {
+      res.status(409).json({ success: false, message: "Email already in use" });
+      return;
+    }
     const msg = error instanceof Error ? error.message : "Error updating profile";
     const status = msg === "User not found" ? 404 : 500;
     res.status(status).json({ success: false, message: msg });
@@ -44,6 +48,10 @@ export const updateProfileById = async (req: Request, res: Response): Promise<vo
     const user = await userService.updateProfile(req.params.id as string, updateData, avatarFile);
     res.status(200).json({ success: true, user });
   } catch (error: unknown) {
+    if ((error as { code?: number }).code === 11000) {
+      res.status(409).json({ success: false, message: "Email already in use" });
+      return;
+    }
     const msg = error instanceof Error ? error.message : "Error updating profile";
     const status = msg === "User not found" ? 404 : 500;
     res.status(status).json({ success: false, message: msg });

@@ -1,5 +1,6 @@
 import User from "../models/User.model";
 import { uploadToCloudinary, deleteFromCloudinary } from "../config/cloudinary";
+import { sanitizeUser } from "./auth.service";
 
 export const getSellers = async () => {
   return User.find({ role: "seller" }).select(
@@ -105,5 +106,5 @@ export const updateProfile = async (
   ).select("-password");
 
   if (!updated) throw new Error("User not found");
-  return updated;
+  return sanitizeUser(updated);
 };

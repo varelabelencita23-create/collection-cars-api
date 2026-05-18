@@ -77,7 +77,7 @@ export const getProductById = async (req: Request, res: Response): Promise<void>
  */
 export const createProduct = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { title, model, description, category, price, stock, brand } = req.body;
+    const { title, model, description, category, condition, price, stock, brand } = req.body;
     if (!title || !model || !price || !brand) {
       res.status(400).json({
         success: false,
@@ -93,6 +93,7 @@ export const createProduct = async (req: Request, res: Response): Promise<void> 
         model,
         description,
         category,
+        condition,
         price: Number(price),
         stock: Number(stock || 0),
         brand,

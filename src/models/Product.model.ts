@@ -11,6 +11,7 @@ export interface IProduct {
   images: string[];
   brand: Types.ObjectId;
   seller: Types.ObjectId;
+  condition?: "nuevo" | "sin_uso" | "usado";
   /** Soft-delete flag; inactive products are excluded from public queries. */
   isActive: boolean;
 }
@@ -57,6 +58,10 @@ const productSchema = new Schema<IProduct>(
       type: Schema.Types.ObjectId,
       ref: "User",
       required: true,
+    },
+    condition: {
+      type: String,
+      enum: ["nuevo", "sin_uso", "usado"],
     },
     isActive: {
       type: Boolean,

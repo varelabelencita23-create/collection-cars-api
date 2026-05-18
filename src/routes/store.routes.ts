@@ -2,7 +2,7 @@ import { Router } from "express";
 import * as storeController from "../controllers/store.controller";
 import { authMiddleware } from "../middleware/auth.middleware";
 import { roleMiddleware } from "../middleware/role.middleware";
-import { upload } from "../middleware/upload.middleware";
+import { uploadSingle } from "../middleware/upload.middleware";
 
 const router = Router();
 
@@ -114,7 +114,7 @@ router.put(
   "/me",
   authMiddleware,
   roleMiddleware("seller"),
-  upload.single("banner"),
+  uploadSingle.single("banner"),
   storeController.updateMyStore
 );
 
@@ -196,7 +196,7 @@ router.post(
   authMiddleware,
   roleMiddleware("admin"),
   (req, res, next) => {
-    upload.single("image")(req, res, (err) => {
+    uploadSingle.single("image")(req, res, (err) => {
       if (err) {
         res.status(400).json({ success: false, message: err.message ?? "File upload error" });
         return;

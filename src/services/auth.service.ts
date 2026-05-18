@@ -34,7 +34,7 @@ const generateToken = (user: IUser): string => {
  * Matches what GET /api/auth/me returns so the frontend always
  * receives the same object structure regardless of which endpoint it calls.
  */
-const sanitizeUser = (user: IUser) => ({
+export const sanitizeUser = (user: IUser) => ({
   id: user._id,
   name: user.name,
   email: user.email,
@@ -134,5 +134,5 @@ export const googleAuth = async (idToken: string) => {
 export const getMe = async (userId: string) => {
   const user = await User.findById(userId).select("-password");
   if (!user) throw new Error("User not found");
-  return user;
+  return sanitizeUser(user);
 };

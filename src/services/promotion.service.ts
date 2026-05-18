@@ -77,6 +77,26 @@ export const updatePromotion = async (
   return Promotion.findByIdAndUpdate(id, data, { new: true, runValidators: true });
 };
 
+/** Returns active promotions linked to a specific store (for public store pages). */
+export const getPromotionsByStore = async (storeId: string) => {
+  return Promotion.find({ linkedStoreId: storeId, isActive: true })
+    .sort({ order: 1 })
+    .populate(POPULATE_STORE);
+};
+
+/**
+ * Deletes all promotions linked to a store (by linkedStoreId), including their Cloudinary images.
+ * Returns the count of deleted promotions.
+ */
+export const deletePromotionsByStore = async (storeId: string): Promise<number> => {
+  const promotions = await Promotion.find({ linkedStoreId: storeId });
+  for (const promo of promotions) {
+    await deleteFromCloudinary(promo.imageUrl);
+    await promo.deleteOne();
+  }
+  return promotions.length;
+};
+
 /**
  * Deletes the image from Cloudinary and removes the promotion document.
  * @throws If the promotion is not found

@@ -1,6 +1,6 @@
 import Product from "../models/Product.model";
 import User from "../models/User.model";
-import { uploadToCloudinary } from "../config/cloudinary";
+import { uploadToCloudinary, deleteFromCloudinary } from "../config/cloudinary";
 
 /**
  * Returns a paginated list of active products with populated brand and seller fields.
@@ -112,6 +112,7 @@ export const createProduct = async (
     model: string;
     description?: string;
     category?: string;
+    condition?: "nuevo" | "sin_uso" | "usado";
     price: number;
     stock: number;
     brand: string;
@@ -141,6 +142,7 @@ export const updateProduct = async (
     model: string;
     description: string;
     category: string;
+    condition: "nuevo" | "sin_uso" | "usado";
     price: number;
     stock: number;
     brand: string;
@@ -159,7 +161,10 @@ export const updateProduct = async (
   const update: Record<string, unknown> = { ...data };
 
   if (files && files.length > 0) {
-    if (files.length > 3) throw new Error("Maximum 3 images allowed");
+    if (files.length > 3) throw new Error("Máximo 3 fotos por producto");
+    if (product.images?.length) {
+      await Promise.all(product.images.map((url) => deleteFromCloudinary(url)));
+    }
     update.images = await Promise.all(
       files.map((f) => uploadToCloudinary(f.buffer, "products"))
     );

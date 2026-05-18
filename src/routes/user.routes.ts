@@ -2,7 +2,7 @@ import { Router } from "express";
 import * as userController from "../controllers/user.controller";
 import { authMiddleware } from "../middleware/auth.middleware";
 import { roleMiddleware } from "../middleware/role.middleware";
-import { upload } from "../middleware/upload.middleware";
+import { uploadSingle } from "../middleware/upload.middleware";
 
 const router = Router();
 
@@ -47,14 +47,14 @@ const router = Router();
 router.put(
   "/me",
   authMiddleware,
-  upload.single("avatar"),
+  uploadSingle.single("avatar"),
   userController.updateProfile
 );
 
 router.patch(
   "/:id",
   authMiddleware,
-  upload.single("avatar"),
+  uploadSingle.single("avatar"),
   userController.updateProfileById
 );
 

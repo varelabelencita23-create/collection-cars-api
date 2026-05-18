@@ -17,6 +17,16 @@ export const getAllBrands = async (_req: Request, res: Response): Promise<void> 
   }
 };
 
+export const getBrandById = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const brand = await brandService.getBrandById(req.params.id as string);
+    res.status(200).json({ success: true, brand });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Brand not found";
+    res.status(404).json({ success: false, message: msg });
+  }
+};
+
 /**
  * @desc    Create a brand
  * @route   POST /api/brands

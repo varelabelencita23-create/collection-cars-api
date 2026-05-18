@@ -38,9 +38,13 @@ const ROUTES = [
   "PATCH  /api/users/:id/reactivate",
   "DELETE /api/users/:id/seller",
   "GET    /api/promotions",
+  "GET    /api/promotions/admin/all",
+  "GET    /api/promotions/store/:storeId",
   "POST   /api/promotions",
-  "PUT    /api/promotions/:id",
+  "PATCH  /api/promotions/:id",
   "DELETE /api/promotions/:id",
+  "DELETE /api/promotions/store/:storeId",
+
 ];
 
 const start = async () => {

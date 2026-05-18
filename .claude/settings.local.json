@@ -36,7 +36,8 @@
       "Bash(node -e \"const s = require\\('./openapi.json'\\); const paths = Object.keys\\(s.paths\\); console.log\\('Endpoints:', paths.length\\); paths.forEach\\(p => { Object.keys\\(s.paths[p]\\).forEach\\(m => console.log\\(' ', m.toUpperCase\\(\\), p\\)\\); }\\)\")",
       "Bash(node -e \"const s = require\\('./openapi.json'\\); console.log\\('Schemas:', Object.keys\\(s.components.schemas\\)\\); console.log\\('Tags:', s.tags.map\\(t => t.name\\)\\); console.log\\('File size:', require\\('fs'\\).statSync\\('./openapi.json'\\).size, 'bytes'\\);\")",
       "Bash(curl *)",
-      "Bash(xxd)"
+      "Bash(xxd)",
+      "Bash(Get-ChildItem -Path \"C:\\\\Users\\\\Liliana\\\\Desktop\\\\collection-cars-app\\\\src\" -Recurse -Filter \"*.tsx\")"
     ]
   }
 }

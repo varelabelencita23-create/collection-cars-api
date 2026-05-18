@@ -2,7 +2,7 @@ import { Router } from "express";
 import * as brandController from "../controllers/brand.controller";
 import { authMiddleware } from "../middleware/auth.middleware";
 import { roleMiddleware } from "../middleware/role.middleware";
-import { upload } from "../middleware/upload.middleware";
+import { uploadMultiple } from "../middleware/upload.middleware";
 
 const router = Router();
 
@@ -30,6 +30,8 @@ const router = Router();
  *                     $ref: '#/components/schemas/Brand'
  */
 router.get("/", brandController.getAllBrands);
+
+router.get("/:id", brandController.getBrandById);
 
 /**
  * @openapi
@@ -83,7 +85,7 @@ router.post(
   "/",
   authMiddleware,
   roleMiddleware("admin"),
-  upload.fields([
+  uploadMultiple.fields([
     { name: "icon", maxCount: 1 },
     { name: "promoImage", maxCount: 1 },
   ]),
@@ -145,7 +147,7 @@ router.put(
   "/:id",
   authMiddleware,
   roleMiddleware("admin"),
-  upload.fields([
+  uploadMultiple.fields([
     { name: "icon", maxCount: 1 },
     { name: "promoImage", maxCount: 1 },
   ]),
