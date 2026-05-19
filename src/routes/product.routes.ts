@@ -3,7 +3,6 @@ import * as productController from "../controllers/product.controller";
 import { authMiddleware } from "../middleware/auth.middleware";
 import { roleMiddleware, sellerOrAdminMiddleware } from "../middleware/role.middleware";
 import { uploadMultiple } from "../middleware/upload.middleware";
-import { appOriginMiddleware } from "../middleware/appOrigin.middleware";
 
 const router = Router();
 
@@ -203,7 +202,6 @@ router.get("/:id", productController.getProductById);
  */
 router.post(
   "/",
-  appOriginMiddleware,
   authMiddleware,
   sellerOrAdminMiddleware,
   uploadMultiple.array("images", 3),

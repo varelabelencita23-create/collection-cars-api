@@ -38,7 +38,6 @@ const productController = __importStar(require("../controllers/product.controlle
 const auth_middleware_1 = require("../middleware/auth.middleware");
 const role_middleware_1 = require("../middleware/role.middleware");
 const upload_middleware_1 = require("../middleware/upload.middleware");
-const appOrigin_middleware_1 = require("../middleware/appOrigin.middleware");
 const router = (0, express_1.Router)();
 /**
  * @openapi
@@ -230,7 +229,7 @@ router.get("/:id", productController.getProductById);
  *       403:
  *         description: Forbidden – seller or admin role required
  */
-router.post("/", appOrigin_middleware_1.appOriginMiddleware, auth_middleware_1.authMiddleware, (0, role_middleware_1.roleMiddleware)("seller", "admin"), upload_middleware_1.uploadMultiple.array("images", 3), productController.createProduct);
+router.post("/", auth_middleware_1.authMiddleware, role_middleware_1.sellerOrAdminMiddleware, upload_middleware_1.uploadMultiple.array("images", 3), productController.createProduct);
 /**
  * @openapi
  * /api/products/{id}:
@@ -292,7 +291,7 @@ router.post("/", appOrigin_middleware_1.appOriginMiddleware, auth_middleware_1.a
  *       404:
  *         description: Product not found
  */
-router.put("/:id", auth_middleware_1.authMiddleware, (0, role_middleware_1.roleMiddleware)("seller", "admin"), upload_middleware_1.uploadMultiple.array("images", 3), productController.updateProduct);
+router.put("/:id", auth_middleware_1.authMiddleware, role_middleware_1.sellerOrAdminMiddleware, upload_middleware_1.uploadMultiple.array("images", 3), productController.updateProduct);
 /**
  * @openapi
  * /api/products/{id}:
@@ -328,6 +327,6 @@ router.put("/:id", auth_middleware_1.authMiddleware, (0, role_middleware_1.roleM
  *       404:
  *         description: Product not found
  */
-router.delete("/:id", auth_middleware_1.authMiddleware, (0, role_middleware_1.roleMiddleware)("seller", "admin"), productController.deleteProduct);
+router.delete("/:id", auth_middleware_1.authMiddleware, role_middleware_1.sellerOrAdminMiddleware, productController.deleteProduct);
 exports.default = router;
 //# sourceMappingURL=product.routes.js.map
