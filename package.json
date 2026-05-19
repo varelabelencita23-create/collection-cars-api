@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "build": "node node_modules/typescript/bin/tsc --skipLibCheck",
+    "build": "npx tsc --skipLibCheck --version && npx tsc --skipLibCheck",
     "start": "node dist/server.js",
     "dev": "ts-node-dev --respawn --transpile-only server.ts",
     "export:openapi": "ts-node --compiler-options \"{\\\"module\\\":\\\"commonjs\\\",\\\"target\\\":\\\"ES2020\\\",\\\"esModuleInterop\\\":true,\\\"skipLibCheck\\\":true}\" --transpile-only scripts/export-openapi.ts"
@@ -12,6 +12,9 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
+  "engines": {
+    "node": ">=18"
+  },
   "dependencies": {
     "typescript": "^6.0.3",
     "ts-node": "^10.9.2",
