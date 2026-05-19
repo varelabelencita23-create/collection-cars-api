@@ -1,7 +1,7 @@
 import { Router } from "express";
 import * as productController from "../controllers/product.controller";
 import { authMiddleware } from "../middleware/auth.middleware";
-import { roleMiddleware } from "../middleware/role.middleware";
+import { roleMiddleware, sellerOrAdminMiddleware } from "../middleware/role.middleware";
 import { uploadMultiple } from "../middleware/upload.middleware";
 import { appOriginMiddleware } from "../middleware/appOrigin.middleware";
 
@@ -205,7 +205,7 @@ router.post(
   "/",
   appOriginMiddleware,
   authMiddleware,
-  roleMiddleware("seller", "admin"),
+  sellerOrAdminMiddleware,
   uploadMultiple.array("images", 3),
   productController.createProduct
 );
@@ -274,7 +274,7 @@ router.post(
 router.put(
   "/:id",
   authMiddleware,
-  roleMiddleware("seller", "admin"),
+  sellerOrAdminMiddleware,
   uploadMultiple.array("images", 3),
   productController.updateProduct
 );
@@ -317,7 +317,7 @@ router.put(
 router.delete(
   "/:id",
   authMiddleware,
-  roleMiddleware("seller", "admin"),
+  sellerOrAdminMiddleware,
   productController.deleteProduct
 );
 
