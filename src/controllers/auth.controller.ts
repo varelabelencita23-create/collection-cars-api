@@ -17,6 +17,10 @@ export const register = async (req: Request, res: Response): Promise<void> => {
       res.status(400).json({ success: false, message: "phone is required" });
       return;
     }
+    if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
+      res.status(400).json({ success: false, message: "phone must be in E.164 format (e.g. +5491112345678)" });
+      return;
+    }
     const result = await authService.register(name, email, password, phone);
     res.status(201).json({ success: true, ...result });
   } catch (error: unknown) {

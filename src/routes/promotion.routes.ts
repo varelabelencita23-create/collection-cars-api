@@ -193,17 +193,17 @@ router.patch(
  *         description: Promotion not found
  */
 router.delete(
-  "/:id",
-  authMiddleware,
-  roleMiddleware("admin"),
-  promotionController.deletePromotion
-);
-
-router.delete(
   "/store/:storeId",
   authMiddleware,
   roleMiddleware("admin"),
   promotionController.deletePromotionsByStore
+);
+
+router.delete(
+  "/:id",
+  authMiddleware,
+  roleMiddleware("admin"),
+  promotionController.deletePromotion
 );
 
 export default router;

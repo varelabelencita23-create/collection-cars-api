@@ -44,12 +44,14 @@ export const createPromotion = async (
 
   const imageUrl = await uploadToCloudinary(imageFile.buffer, "promotions");
 
-  return Promotion.create({
+  const created = await Promotion.create({
     imageUrl,
     type: data.type,
     order: data.order ?? 0,
     ...(data.linkedStoreId && { linkedStoreId: data.linkedStoreId }),
   });
+
+  return Promotion.findById(created._id).populate(POPULATE_STORE);
 };
 
 /**

@@ -10,15 +10,23 @@ export const getSellers = async () => {
 
 /**
  * Toggles isActive for any user (buyer, seller, or admin).
- * Does NOT change sellerStatus — use pauseSeller for seller-specific suspension
- * that must also update sellerStatus to "paused".
+ * For sellers, also syncs sellerStatus: "paused" when suspending, "approved" when reactivating,
+ * so that getAllStores and getProducts filters remain consistent.
  */
 export const toggleSuspend = async (id: string) => {
   const user = await User.findById(id);
   if (!user) throw new Error("User not found");
-  user.isActive = !user.isActive;
-  await user.save();
-  return user;
+
+  const becomingInactive = user.isActive;
+  const update: Record<string, unknown> = { isActive: !user.isActive };
+
+  if (user.role === "seller") {
+    update.sellerStatus = becomingInactive ? "paused" : "approved";
+  }
+
+  const updated = await User.findByIdAndUpdate(id, update, { new: true }).select("-password");
+  if (!updated) throw new Error("User not found");
+  return updated;
 };
 
 /**
@@ -52,6 +60,23 @@ export const reactivateSeller = async (id: string) => {
     { sellerStatus: "approved", isActive: true },
     { new: true }
   ).select("-password");
+};
+
+/**
+ * Soft-deletes a user: sets isActive to false and, if a seller, sets sellerStatus to "paused"
+ * so their store and products are hidden immediately.
+ * @throws If the user is not found
+ */
+export const deleteUser = async (id: string) => {
+  const user = await User.findById(id);
+  if (!user) throw new Error("User not found");
+
+  const update: Record<string, unknown> = { isActive: false };
+  if (user.role === "seller") update.sellerStatus = "paused";
+
+  const updated = await User.findByIdAndUpdate(id, update, { new: true }).select("-password");
+  if (!updated) throw new Error("User not found");
+  return updated;
 };
 
 /**

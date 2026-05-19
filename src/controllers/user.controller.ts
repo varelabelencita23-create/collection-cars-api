@@ -112,6 +112,22 @@ export const reactivateSeller = async (req: Request, res: Response): Promise<voi
 };
 
 /**
+ * @desc    Soft-delete a user (sets isActive to false, pauses seller if applicable)
+ * @route   DELETE /api/users/:id
+ * @access  Private/Admin
+ */
+export const deleteUser = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const user = await userService.deleteUser(req.params.id as string);
+    res.status(200).json({ success: true, user });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Error deleting user";
+    const status = msg === "User not found" ? 404 : 500;
+    res.status(status).json({ success: false, message: msg });
+  }
+};
+
+/**
  * @desc    Degrade a seller back to buyer (clears seller role, status, and store info)
  * @route   DELETE /api/users/:id/seller
  * @access  Private/Admin

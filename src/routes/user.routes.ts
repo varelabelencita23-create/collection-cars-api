@@ -292,4 +292,11 @@ router.delete(
   userController.degradeSeller
 );
 
+router.delete(
+  "/:id",
+  authMiddleware,
+  roleMiddleware("admin"),
+  userController.deleteUser
+);
+
 export default router;
