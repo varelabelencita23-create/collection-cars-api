@@ -92,3 +92,48 @@ export const getMe = async (req: Request, res: Response): Promise<void> => {
 export const logout = (_req: Request, res: Response): void => {
   res.status(200).json({ success: true, message: "Logged out successfully" });
 };
+
+/**
+ * @desc    Request a password-reset code (sent by email)
+ * @route   POST /api/auth/forgot-password
+ * @access  Public
+ */
+export const forgotPassword = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { email } = req.body;
+    if (!email) {
+      res.status(400).json({ success: false, message: "email is required" });
+      return;
+    }
+    // Always resolves — never reveals if the email is registered
+    await authService.forgotPassword(email as string);
+    res.status(200).json({
+      success: true,
+      message: "If that email is registered, you will receive a code shortly.",
+    });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Request failed";
+    res.status(500).json({ success: false, message: msg });
+  }
+};
+
+/**
+ * @desc    Reset password using the 6-digit code received by email
+ * @route   POST /api/auth/reset-password
+ * @access  Public
+ */
+export const resetPassword = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { email, code, newPassword } = req.body;
+    if (!email || !code || !newPassword) {
+      res.status(400).json({ success: false, message: "email, code and newPassword are required" });
+      return;
+    }
+    await authService.resetPassword(email as string, code as string, newPassword as string);
+    res.status(200).json({ success: true, message: "Password updated successfully" });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Reset failed";
+    const status = msg === "Invalid or expired code" ? 400 : msg.includes("at least") ? 400 : 500;
+    res.status(status).json({ success: false, message: msg });
+  }
+};

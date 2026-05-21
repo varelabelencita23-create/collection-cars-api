@@ -13,12 +13,15 @@ const ROUTES = [
   "POST   /api/auth/google",
   "GET    /api/auth/me",
   "POST   /api/auth/logout",
+  "POST   /api/auth/forgot-password",
+  "POST   /api/auth/reset-password",
   "GET    /api/brands",
   "GET    /api/brands/:id",
   "POST   /api/brands",
   "PUT    /api/brands/:id",
   "DELETE /api/brands/:id",
   "GET    /api/products",
+  "GET    /api/products/categories",
   "GET    /api/products/:id",
   "POST   /api/products",
   "PUT    /api/products/:id",
@@ -46,7 +49,8 @@ const ROUTES = [
   "PATCH  /api/promotions/:id",
   "DELETE /api/promotions/:id",
   "DELETE /api/promotions/store/:storeId",
-
+  "POST   /api/ratings",
+  "GET    /api/ratings/seller/:id",
 ];
 
 const start = async () => {

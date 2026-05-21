@@ -37,6 +37,14 @@ export interface IUser extends Document {
   /** Product ObjectIds saved as favorites by this user. */
   favorites: Types.ObjectId[];
   isActive: boolean;
+  /** Weighted average of all received ratings (0–5, 1 decimal). Only meaningful for sellers. */
+  averageRating: number;
+  /** Total number of ratings received. Only meaningful for sellers. */
+  totalReviews: number;
+  /** SHA-256 hash of the 6-digit password-reset code. Cleared after use. */
+  resetPasswordToken?: string;
+  /** UTC timestamp after which the reset code is no longer valid. */
+  resetPasswordExpires?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -105,6 +113,19 @@ const userSchema = new Schema<IUser>(
       type: Boolean,
       default: true,
     },
+    averageRating: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 5,
+    },
+    totalReviews: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    resetPasswordToken: { type: String, select: false },
+    resetPasswordExpires: { type: Date, select: false },
   },
   { timestamps: true }
 );

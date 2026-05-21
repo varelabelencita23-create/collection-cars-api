@@ -12,6 +12,7 @@ import storeRoutes from "./routes/store.routes";
 import favoriteRoutes from "./routes/favorite.routes";
 import userRoutes from "./routes/user.routes";
 import promotionRoutes from "./routes/promotion.routes";
+import ratingRoutes from "./routes/rating.routes";
 import { swaggerSpec } from "./config/swagger";
 import { notFoundHandler, errorHandler } from "./middleware/error.middleware";
 
@@ -60,6 +61,7 @@ app.use("/api/seller-requests", sellerRoutes);
 app.use("/api/stores", storeRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/promotions", promotionRoutes);
+app.use("/api/ratings", ratingRoutes);
 
 // 404 — must come after all routes
 app.use(notFoundHandler);

@@ -1,7 +1,15 @@
+import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { OAuth2Client } from "google-auth-library";
 import User, { IUser } from "../models/User.model";
+import { sendPasswordResetEmail } from "../config/email";
+
+const RESET_CODE_TTL_MS = 15 * 60 * 1000; // 15 minutes
+
+/** Hashes a reset code with SHA-256. The raw code travels by email; only the hash is stored. */
+const hashResetCode = (code: string): string =>
+  crypto.createHash("sha256").update(code).digest("hex");
 
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
@@ -125,6 +133,72 @@ export const googleAuth = async (idToken: string) => {
     user: sanitizeUser(user),
     requiresPhone: !user.phone,
   };
+};
+
+/**
+ * Generates a 6-digit reset code, stores its hash in the user document, and
+ * sends the raw code by email. Always resolves without revealing whether the
+ * address is registered (prevents user enumeration).
+ */
+export const forgotPassword = async (email: string): Promise<void> => {
+  const user = await User.findOne({ email: email.toLowerCase().trim() });
+
+  // Silently return when the email is not found — same response as success
+  if (!user || !user.isActive) return;
+
+  // Google-only accounts have no password to reset
+  if (!user.password && user.googleId) return;
+
+  const code = String(Math.floor(100_000 + Math.random() * 900_000));
+  const hash = hashResetCode(code);
+  const expires = new Date(Date.now() + RESET_CODE_TTL_MS);
+
+  await User.findByIdAndUpdate(user._id, {
+    resetPasswordToken: hash,
+    resetPasswordExpires: expires,
+  });
+
+  await sendPasswordResetEmail(user.email, code);
+};
+
+/**
+ * Validates the reset code and updates the user's password.
+ * @throws If the code is invalid, expired, or the new password is too short
+ */
+export const resetPassword = async (
+  email: string,
+  code: string,
+  newPassword: string
+): Promise<void> => {
+  if (newPassword.length < 6) throw new Error("Password must be at least 6 characters");
+
+  const user = await User.findOne({ email: email.toLowerCase().trim() })
+    .select("+resetPasswordToken +resetPasswordExpires");
+
+  if (
+    !user ||
+    !user.resetPasswordToken ||
+    !user.resetPasswordExpires
+  ) {
+    throw new Error("Invalid or expired code");
+  }
+
+  if (user.resetPasswordExpires < new Date()) {
+    throw new Error("Invalid or expired code");
+  }
+
+  const hash = hashResetCode(code.trim());
+  if (hash !== user.resetPasswordToken) {
+    throw new Error("Invalid or expired code");
+  }
+
+  const hashedPassword = await bcrypt.hash(newPassword, 8);
+
+  await User.findByIdAndUpdate(user._id, {
+    password: hashedPassword,
+    resetPasswordToken: undefined,
+    resetPasswordExpires: undefined,
+  });
 };
 
 /**

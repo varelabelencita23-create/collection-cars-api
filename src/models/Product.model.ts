@@ -1,10 +1,22 @@
 import { Schema, model, Types } from "mongoose";
 
+export const PRODUCT_CATEGORIES = [
+  "Mainline",
+  "Premium",
+  "Treasure Hunt",
+  "Super Treasure Hunt",
+  "Rare",
+  "JDM",
+  "Muscle Cars",
+] as const;
+
+export type ProductCategory = (typeof PRODUCT_CATEGORIES)[number];
+
 export interface IProduct {
   title: string;
   model: string;
   description?: string;
-  category?: string;
+  category?: ProductCategory;
   price: number;
   stock: number;
   /** Between 1 and 3 Cloudinary URLs; validated at the schema level. */
@@ -29,7 +41,10 @@ const productSchema = new Schema<IProduct>(
       trim: true,
     },
     description: String,
-    category: String,
+    category: {
+      type: String,
+      enum: PRODUCT_CATEGORIES,
+    },
     price: {
       type: Number,
       required: true,

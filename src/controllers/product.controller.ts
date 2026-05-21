@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import * as productService from "../services/product.service";
+import { PRODUCT_CATEGORIES, ProductCategory } from "../models/Product.model";
 
 /**
  * @desc    Get a paginated list of products
@@ -8,12 +9,14 @@ import * as productService from "../services/product.service";
  */
 export const getProducts = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { brand, seller, search, model, page, limit } = req.query;
+    const { brand, seller, search, model, category, page, limit, minRating } = req.query;
     const result = await productService.getProducts({
       brand: typeof brand === "string" ? brand : undefined,
       seller: typeof seller === "string" ? seller : undefined,
       search: typeof search === "string" ? search : undefined,
       model: typeof model === "string" ? model : undefined,
+      category: typeof category === "string" ? category : undefined,
+      minRating: minRating ? Number(minRating) : undefined,
       page: page ? Number(page) : 1,
       limit: limit ? Number(limit) : 12,
     });
@@ -92,7 +95,7 @@ export const createProduct = async (req: Request, res: Response): Promise<void> 
         title,
         model,
         description,
-        category,
+        category: category as ProductCategory | undefined,
         condition,
         price: Number(price),
         stock: Number(stock || 0),
@@ -129,6 +132,15 @@ export const updateProduct = async (req: Request, res: Response): Promise<void> 
     const status = msg === "Forbidden" ? 403 : msg === "Product not found" ? 404 : 400;
     res.status(status).json({ success: false, message: msg });
   }
+};
+
+/**
+ * @desc    List all available product categories
+ * @route   GET /api/products/categories
+ * @access  Public
+ */
+export const getCategories = (_req: Request, res: Response): void => {
+  res.status(200).json({ success: true, categories: PRODUCT_CATEGORIES });
 };
 
 /**
