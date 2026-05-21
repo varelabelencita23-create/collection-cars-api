@@ -1,5 +1,15 @@
 import nodemailer from "nodemailer";
 
+const SMTP_PASS_PLACEHOLDER = "TU_APP_PASSWORD_GMAIL_AQUI";
+
+if (!process.env.SMTP_PASS || process.env.SMTP_PASS === SMTP_PASS_PLACEHOLDER) {
+  console.warn(
+    "[email] ⚠️  SMTP_PASS no está configurado o contiene el valor de ejemplo. " +
+    "Los emails de recuperación de contraseña fallarán hasta que configures un " +
+    "App Password de Gmail en las variables de entorno (SMTP_PASS)."
+  );
+}
+
 const transporter = nodemailer.createTransport({
   host: process.env.SMTP_HOST,
   port: Number(process.env.SMTP_PORT ?? 587),
@@ -20,13 +30,18 @@ export const sendPasswordResetEmail = async (
 ): Promise<void> => {
   const from = process.env.EMAIL_FROM ?? `"Cars Collections" <noreply@carscollections.app>`;
 
-  await transporter.sendMail({
-    from,
-    to,
-    subject: "Tu código para restablecer tu contraseña",
-    html: buildResetEmailHtml(code),
-    text: `Tu código de verificación es: ${code}\n\nExpira en 15 minutos.\nSi no solicitaste este código, ignorá este mensaje.`,
-  });
+  try {
+    await transporter.sendMail({
+      from,
+      to,
+      subject: "Tu código para restablecer tu contraseña",
+      html: buildResetEmailHtml(code),
+      text: `Tu código de verificación es: ${code}\n\nExpira en 15 minutos.\nSi no solicitaste este código, ignorá este mensaje.`,
+    });
+  } catch (err) {
+    console.error("[email] ❌ Error al enviar email de recuperación a", to, ":", err);
+    throw err;
+  }
 };
 
 function buildResetEmailHtml(code: string): string {
