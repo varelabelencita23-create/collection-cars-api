@@ -130,6 +130,7 @@ router.get("/", productController.getProducts);
  *       404:
  *         description: Product not found
  */
+router.get("/categories", productController.getCategories);
 router.get("/mine", auth_middleware_1.authMiddleware, productController.getMyProducts);
 /**
  * @openapi

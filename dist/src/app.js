@@ -16,6 +16,7 @@ const store_routes_1 = __importDefault(require("./routes/store.routes"));
 const favorite_routes_1 = __importDefault(require("./routes/favorite.routes"));
 const user_routes_1 = __importDefault(require("./routes/user.routes"));
 const promotion_routes_1 = __importDefault(require("./routes/promotion.routes"));
+const rating_routes_1 = __importDefault(require("./routes/rating.routes"));
 const swagger_1 = require("./config/swagger");
 const error_middleware_1 = require("./middleware/error.middleware");
 const app = (0, express_1.default)();
@@ -56,6 +57,7 @@ app.use("/api/seller-requests", seller_routes_1.default);
 app.use("/api/stores", store_routes_1.default);
 app.use("/api/users", user_routes_1.default);
 app.use("/api/promotions", promotion_routes_1.default);
+app.use("/api/ratings", rating_routes_1.default);
 // 404 — must come after all routes
 app.use(error_middleware_1.notFoundHandler);
 // Global error handler — must be last

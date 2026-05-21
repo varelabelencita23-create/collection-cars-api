@@ -217,5 +217,62 @@ router.get("/me", auth_middleware_1.authMiddleware, authController.getMe);
  *         description: Unauthorized
  */
 router.post("/logout", auth_middleware_1.authMiddleware, authController.logout);
+/**
+ * @openapi
+ * /api/auth/forgot-password:
+ *   post:
+ *     tags: [Auth]
+ *     summary: Request a 6-digit password-reset code by email
+ *     security: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [email]
+ *             properties:
+ *               email:
+ *                 type: string
+ *                 format: email
+ *                 example: jane@example.com
+ *     responses:
+ *       200:
+ *         description: Generic success (does not reveal if the email is registered)
+ *       400:
+ *         description: Missing email field
+ */
+router.post("/forgot-password", authController.forgotPassword);
+/**
+ * @openapi
+ * /api/auth/reset-password:
+ *   post:
+ *     tags: [Auth]
+ *     summary: Reset password using the code received by email
+ *     security: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [email, code, newPassword]
+ *             properties:
+ *               email:
+ *                 type: string
+ *                 format: email
+ *               code:
+ *                 type: string
+ *                 example: "483921"
+ *               newPassword:
+ *                 type: string
+ *                 minLength: 6
+ *     responses:
+ *       200:
+ *         description: Password updated successfully
+ *       400:
+ *         description: Invalid or expired code, or password too short
+ */
+router.post("/reset-password", authController.resetPassword);
 exports.default = router;
 //# sourceMappingURL=auth.routes.js.map

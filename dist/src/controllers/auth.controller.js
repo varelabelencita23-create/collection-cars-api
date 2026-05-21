@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.logout = exports.getMe = exports.googleAuth = exports.login = exports.register = void 0;
+exports.resetPassword = exports.forgotPassword = exports.logout = exports.getMe = exports.googleAuth = exports.login = exports.register = void 0;
 const authService = __importStar(require("../services/auth.service"));
 /**
  * @desc    Register a new user
@@ -131,4 +131,51 @@ const logout = (_req, res) => {
     res.status(200).json({ success: true, message: "Logged out successfully" });
 };
 exports.logout = logout;
+/**
+ * @desc    Request a password-reset code (sent by email)
+ * @route   POST /api/auth/forgot-password
+ * @access  Public
+ */
+const forgotPassword = async (req, res) => {
+    try {
+        const { email } = req.body;
+        if (!email) {
+            res.status(400).json({ success: false, message: "email is required" });
+            return;
+        }
+        // Always resolves — never reveals if the email is registered
+        await authService.forgotPassword(email);
+        res.status(200).json({
+            success: true,
+            message: "If that email is registered, you will receive a code shortly.",
+        });
+    }
+    catch (error) {
+        const msg = error instanceof Error ? error.message : "Request failed";
+        res.status(500).json({ success: false, message: msg });
+    }
+};
+exports.forgotPassword = forgotPassword;
+/**
+ * @desc    Reset password using the 6-digit code received by email
+ * @route   POST /api/auth/reset-password
+ * @access  Public
+ */
+const resetPassword = async (req, res) => {
+    try {
+        const { email, code, newPassword } = req.body;
+        if (!email || !code || !newPassword) {
+            res.status(400).json({ success: false, message: "email, code and newPassword are required" });
+            return;
+        }
+        await authService.resetPassword(email, code, newPassword);
+        res.status(200).json({ success: true, message: "Password updated successfully" });
+    }
+    catch (error) {
+        const msg = error instanceof Error ? error.message : "Reset failed";
+        const status = msg === "Invalid or expired code" ? 400 : msg.includes("at least") ? 400 : 500;
+        res.status(status).json({ success: false, message: msg });
+    }
+};
+exports.resetPassword = resetPassword;
 //# sourceMappingURL=auth.controller.js.map

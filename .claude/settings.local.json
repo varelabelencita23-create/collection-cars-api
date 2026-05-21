@@ -40,7 +40,20 @@
       "Bash(Get-ChildItem -Path \"C:\\\\Users\\\\Liliana\\\\Desktop\\\\collection-cars-app\\\\src\" -Recurse -Filter \"*.tsx\")",
       "Bash(node --max-old-space-size=4096 node_modules/typescript/bin/tsc --skipLibCheck)",
       "Bash(node -e \"console.log\\(require\\('./node_modules/typescript/package.json'\\).version\\)\")",
-      "Bash(node --max-old-space-size=4096 node_modules/typescript/bin/tsc --skipLibCheck --noCheck)"
+      "Bash(node --max-old-space-size=4096 node_modules/typescript/bin/tsc --skipLibCheck --noCheck)",
+      "Bash(Get-ChildItem -Recurse -Depth 3)",
+      "PowerShell(Get-ChildItem -Path \"C:\\\\Users\\\\Liliana\\\\Desktop\\\\collection-cars-api\\\\src\\\\models\" | ForEach-Object { $_.Name })",
+      "PowerShell(Get-ChildItem -Path \"C:\\\\Users\\\\Liliana\\\\Desktop\\\\collection-cars-api\\\\src\\\\routes\" | ForEach-Object { $_.Name })",
+      "PowerShell(Get-ChildItem -Path \"C:\\\\Users\\\\Liliana\\\\Desktop\\\\collection-cars-api\\\\src\\\\controllers\" | ForEach-Object { $_.Name })",
+      "PowerShell(Get-ChildItem -Path \"C:\\\\Users\\\\Liliana\\\\Desktop\\\\collection-cars-api\\\\src\\\\middleware\" | ForEach-Object { $_.Name })",
+      "PowerShell(Get-ChildItem -Path \"C:\\\\Users\\\\Liliana\\\\Desktop\\\\collection-cars-api\\\\src\" -Directory | ForEach-Object { $_.Name })",
+      "PowerShell(Get-ChildItem -Path \"C:\\\\Users\\\\Liliana\\\\Desktop\\\\collection-cars-api\\\\src\\\\services\" | ForEach-Object { $_.Name })",
+      "PowerShell(Get-ChildItem -Path \"C:\\\\Users\\\\Liliana\\\\Desktop\\\\collection-cars-api\\\\src\\\\seed\" | ForEach-Object { $_.Name })",
+      "PowerShell(Get-ChildItem -Path \"C:\\\\Users\\\\Liliana\\\\Desktop\\\\collection-cars-api\\\\src\\\\config\" | ForEach-Object { $_.Name })",
+      "PowerShell(Get-ChildItem -Path \"C:\\\\Users\\\\Liliana\\\\Desktop\\\\collection-cars-app\" -Exclude \"node_modules\", \".expo\", \"dist\", \".next\" -Recurse | Where-Object { $_.Extension -in @\\(\".ts\", \".tsx\", \".js\", \".jsx\", \".json\"\\) } | Select-Object -ExpandProperty FullName | Sort-Object)",
+      "PowerShell(Get-ChildItem -Path \"C:\\\\Users\\\\Liliana\\\\Desktop\\\\collection-cars-app\\\\app\" -Recurse | Where-Object { -not $_.PSIsContainer } | Select-Object -ExpandProperty FullName | Sort-Object)",
+      "PowerShell(Get-ChildItem -Path \"C:\\\\Users\\\\Liliana\\\\Desktop\\\\collection-cars-app\\\\src\" -Recurse -File | Where-Object { $_.Extension -in @\\(\".ts\", \".tsx\", \".js\", \".json\"\\) } | Select-Object -ExpandProperty FullName | Sort-Object)",
+      "Bash(npm run *)"
     ]
   }
 }

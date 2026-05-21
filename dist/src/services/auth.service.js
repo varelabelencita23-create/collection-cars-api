@@ -3,11 +3,16 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getMe = exports.googleAuth = exports.login = exports.register = exports.sanitizeUser = void 0;
+exports.getMe = exports.resetPassword = exports.forgotPassword = exports.googleAuth = exports.login = exports.register = exports.sanitizeUser = void 0;
+const crypto_1 = __importDefault(require("crypto"));
 const bcryptjs_1 = __importDefault(require("bcryptjs"));
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const google_auth_library_1 = require("google-auth-library");
 const User_model_1 = __importDefault(require("../models/User.model"));
+const email_1 = require("../config/email");
+const RESET_CODE_TTL_MS = 15 * 60 * 1000; // 15 minutes
+/** Hashes a reset code with SHA-256. The raw code travels by email; only the hash is stored. */
+const hashResetCode = (code) => crypto_1.default.createHash("sha256").update(code).digest("hex");
 const client = new google_auth_library_1.OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 /** Returns "admin" if the email is listed in ADMIN_EMAILS, otherwise returns the stored role. */
 const getEffectiveRole = (email, role) => {
@@ -130,6 +135,58 @@ const googleAuth = async (idToken) => {
     };
 };
 exports.googleAuth = googleAuth;
+/**
+ * Generates a 6-digit reset code, stores its hash in the user document, and
+ * sends the raw code by email. Always resolves without revealing whether the
+ * address is registered (prevents user enumeration).
+ */
+const forgotPassword = async (email) => {
+    const user = await User_model_1.default.findOne({ email: email.toLowerCase().trim() });
+    // Silently return when the email is not found — same response as success
+    if (!user || !user.isActive)
+        return;
+    // Google-only accounts have no password to reset
+    if (!user.password && user.googleId)
+        return;
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    const hash = hashResetCode(code);
+    const expires = new Date(Date.now() + RESET_CODE_TTL_MS);
+    await User_model_1.default.findByIdAndUpdate(user._id, {
+        resetPasswordToken: hash,
+        resetPasswordExpires: expires,
+    });
+    await (0, email_1.sendPasswordResetEmail)(user.email, code);
+};
+exports.forgotPassword = forgotPassword;
+/**
+ * Validates the reset code and updates the user's password.
+ * @throws If the code is invalid, expired, or the new password is too short
+ */
+const resetPassword = async (email, code, newPassword) => {
+    if (newPassword.length < 6)
+        throw new Error("Password must be at least 6 characters");
+    const user = await User_model_1.default.findOne({ email: email.toLowerCase().trim() })
+        .select("+resetPasswordToken +resetPasswordExpires");
+    if (!user ||
+        !user.resetPasswordToken ||
+        !user.resetPasswordExpires) {
+        throw new Error("Invalid or expired code");
+    }
+    if (user.resetPasswordExpires < new Date()) {
+        throw new Error("Invalid or expired code");
+    }
+    const hash = hashResetCode(code.trim());
+    if (hash !== user.resetPasswordToken) {
+        throw new Error("Invalid or expired code");
+    }
+    const hashedPassword = await bcryptjs_1.default.hash(newPassword, 8);
+    await User_model_1.default.findByIdAndUpdate(user._id, {
+        password: hashedPassword,
+        resetPasswordToken: undefined,
+        resetPasswordExpires: undefined,
+    });
+};
+exports.resetPassword = resetPassword;
 /**
  * Returns the full user document for the given ID.
  * @throws If the user does not exist

@@ -93,6 +93,19 @@ const userSchema = new mongoose_1.Schema({
         type: Boolean,
         default: true,
     },
+    averageRating: {
+        type: Number,
+        default: 0,
+        min: 0,
+        max: 5,
+    },
+    totalReviews: {
+        type: Number,
+        default: 0,
+        min: 0,
+    },
+    resetPasswordToken: { type: String, select: false },
+    resetPasswordExpires: { type: Date, select: false },
 }, { timestamps: true });
 exports.default = mongoose_1.default.model("User", userSchema);
 //# sourceMappingURL=User.model.js.map

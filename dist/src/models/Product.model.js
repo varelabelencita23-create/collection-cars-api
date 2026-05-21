@@ -1,6 +1,16 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.PRODUCT_CATEGORIES = void 0;
 const mongoose_1 = require("mongoose");
+exports.PRODUCT_CATEGORIES = [
+    "Mainline",
+    "Premium",
+    "Treasure Hunt",
+    "Super Treasure Hunt",
+    "Rare",
+    "JDM",
+    "Muscle Cars",
+];
 const productSchema = new mongoose_1.Schema({
     title: {
         type: String,
@@ -13,7 +23,10 @@ const productSchema = new mongoose_1.Schema({
         trim: true,
     },
     description: String,
-    category: String,
+    category: {
+        type: String,
+        enum: exports.PRODUCT_CATEGORIES,
+    },
     price: {
         type: Number,
         required: true,

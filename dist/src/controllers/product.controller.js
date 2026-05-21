@@ -33,8 +33,9 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.deleteProduct = exports.updateProduct = exports.createProduct = exports.getProductById = exports.getMyProducts = exports.getSimilarProducts = exports.getProducts = void 0;
+exports.deleteProduct = exports.getCategories = exports.updateProduct = exports.createProduct = exports.getProductById = exports.getMyProducts = exports.getSimilarProducts = exports.getProducts = void 0;
 const productService = __importStar(require("../services/product.service"));
+const Product_model_1 = require("../models/Product.model");
 /**
  * @desc    Get a paginated list of products
  * @route   GET /api/products
@@ -42,12 +43,14 @@ const productService = __importStar(require("../services/product.service"));
  */
 const getProducts = async (req, res) => {
     try {
-        const { brand, seller, search, model, page, limit } = req.query;
+        const { brand, seller, search, model, category, page, limit, minRating } = req.query;
         const result = await productService.getProducts({
             brand: typeof brand === "string" ? brand : undefined,
             seller: typeof seller === "string" ? seller : undefined,
             search: typeof search === "string" ? search : undefined,
             model: typeof model === "string" ? model : undefined,
+            category: typeof category === "string" ? category : undefined,
+            minRating: minRating ? Number(minRating) : undefined,
             page: page ? Number(page) : 1,
             limit: limit ? Number(limit) : 12,
         });
@@ -128,7 +131,7 @@ const createProduct = async (req, res) => {
             title,
             model,
             description,
-            category,
+            category: category,
             condition,
             price: Number(price),
             stock: Number(stock || 0),
@@ -160,6 +163,15 @@ const updateProduct = async (req, res) => {
     }
 };
 exports.updateProduct = updateProduct;
+/**
+ * @desc    List all available product categories
+ * @route   GET /api/products/categories
+ * @access  Public
+ */
+const getCategories = (_req, res) => {
+    res.status(200).json({ success: true, categories: Product_model_1.PRODUCT_CATEGORIES });
+};
+exports.getCategories = getCategories;
 /**
  * @desc    Delete a product by ID
  * @route   DELETE /api/products/:id
