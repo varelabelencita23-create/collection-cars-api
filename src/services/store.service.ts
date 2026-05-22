@@ -25,7 +25,7 @@ export const getStoreById = async (storeId: string) => {
     role: "seller",
     isActive: true,
     sellerStatus: { $ne: "paused" },
-  }).select("_id name phone avatar storeInfo createdAt");
+  }).select("_id name phone avatar storeInfo averageRating totalReviews createdAt");
   if (!store) throw new Error("Store not found");
 
   if (!store.storeInfo?.startDate) {
