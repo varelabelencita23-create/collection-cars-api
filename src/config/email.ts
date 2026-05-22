@@ -28,6 +28,14 @@ export const sendPasswordResetEmail = async (
   to: string,
   code: string
 ): Promise<void> => {
+  if (!process.env.SMTP_PASS || process.env.SMTP_PASS === SMTP_PASS_PLACEHOLDER) {
+    const err = new Error(
+      "El servicio de email no está configurado. Contactá al administrador."
+    );
+    console.error("[email] ❌ SMTP_PASS ausente o con valor de ejemplo. Configurarlo en Railway → Variables.");
+    throw err;
+  }
+
   const from = process.env.EMAIL_FROM ?? `"Cars Collections" <noreply@carscollections.app>`;
 
   try {
