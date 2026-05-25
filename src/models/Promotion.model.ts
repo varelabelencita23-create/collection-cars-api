@@ -6,6 +6,7 @@ export interface IPromotion extends Document {
   imageUrl: string;
   type: PromotionType;
   isActive: boolean;
+  isDefault: boolean;
   order: number;
   linkedStoreId?: Types.ObjectId;
   createdAt: Date;
@@ -27,6 +28,10 @@ const promotionSchema = new Schema<IPromotion>(
       type: Boolean,
       default: true,
     },
+    isDefault: {
+      type: Boolean,
+      default: false,
+    },
     order: {
       type: Number,
       default: 0,
@@ -39,5 +44,11 @@ const promotionSchema = new Schema<IPromotion>(
   },
   { timestamps: true }
 );
+
+// Public feed: filter active promotions by type
+promotionSchema.index({ type: 1, isActive: 1 });
+
+// Cascade delete when a seller is removed: find all their promotions
+promotionSchema.index({ linkedStoreId: 1 });
 
 export default model<IPromotion>("Promotion", promotionSchema);

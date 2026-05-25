@@ -17,9 +17,13 @@ const favorite_routes_1 = __importDefault(require("./routes/favorite.routes"));
 const user_routes_1 = __importDefault(require("./routes/user.routes"));
 const promotion_routes_1 = __importDefault(require("./routes/promotion.routes"));
 const rating_routes_1 = __importDefault(require("./routes/rating.routes"));
+const report_routes_1 = __importDefault(require("./routes/report.routes"));
+const suggestion_routes_1 = __importDefault(require("./routes/suggestion.routes"));
 const swagger_1 = require("./config/swagger");
 const error_middleware_1 = require("./middleware/error.middleware");
+const email_1 = require("./config/email");
 const app = (0, express_1.default)();
+(0, email_1.checkEmailConfigOnStartup)();
 const isDev = process.env.NODE_ENV !== "production";
 app.use((0, cors_1.default)({
     origin: isDev
@@ -58,6 +62,8 @@ app.use("/api/stores", store_routes_1.default);
 app.use("/api/users", user_routes_1.default);
 app.use("/api/promotions", promotion_routes_1.default);
 app.use("/api/ratings", rating_routes_1.default);
+app.use("/api/reports", report_routes_1.default);
+app.use("/api/suggestions", suggestion_routes_1.default);
 // 404 — must come after all routes
 app.use(error_middleware_1.notFoundHandler);
 // Global error handler — must be last

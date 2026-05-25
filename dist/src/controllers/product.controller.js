@@ -153,7 +153,15 @@ exports.createProduct = createProduct;
 const updateProduct = async (req, res) => {
     try {
         const files = req.files;
-        const product = await productService.updateProduct(req.params.id, req.body, files || [], req.user.id, req.user.role);
+        // keptImages: Cloudinary URLs the client wants to preserve.
+        // Sent as a repeated FormData field (one entry per URL) or a single string.
+        // We only accept values that look like https:// Cloudinary URLs.
+        let keptImages;
+        if (req.body.keptImages !== undefined) {
+            const raw = req.body.keptImages;
+            keptImages = (Array.isArray(raw) ? raw : [raw]).filter((u) => typeof u === "string" && u.startsWith("https://"));
+        }
+        const product = await productService.updateProduct(req.params.id, req.body, files || [], req.user.id, req.user.role, keptImages);
         res.status(200).json({ success: true, product });
     }
     catch (error) {

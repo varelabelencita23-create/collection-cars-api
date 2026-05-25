@@ -53,7 +53,12 @@
       "PowerShell(Get-ChildItem -Path \"C:\\\\Users\\\\Liliana\\\\Desktop\\\\collection-cars-app\" -Exclude \"node_modules\", \".expo\", \"dist\", \".next\" -Recurse | Where-Object { $_.Extension -in @\\(\".ts\", \".tsx\", \".js\", \".jsx\", \".json\"\\) } | Select-Object -ExpandProperty FullName | Sort-Object)",
       "PowerShell(Get-ChildItem -Path \"C:\\\\Users\\\\Liliana\\\\Desktop\\\\collection-cars-app\\\\app\" -Recurse | Where-Object { -not $_.PSIsContainer } | Select-Object -ExpandProperty FullName | Sort-Object)",
       "PowerShell(Get-ChildItem -Path \"C:\\\\Users\\\\Liliana\\\\Desktop\\\\collection-cars-app\\\\src\" -Recurse -File | Where-Object { $_.Extension -in @\\(\".ts\", \".tsx\", \".js\", \".json\"\\) } | Select-Object -ExpandProperty FullName | Sort-Object)",
-      "Bash(npm run *)"
+      "Bash(npm run *)",
+      "Bash(Get-ChildItem *)",
+      "Bash(Select-Object Name)",
+      "Bash(node -e \"require\\('./dist/server.js'\\)\")",
+      "Bash(Get-Content \"C:\\\\Users\\\\Liliana\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Liliana-Desktop-collection-cars-api\\\\0f24491e-78c0-4843-8d90-81cea3be7f4b\\\\tasks\\\\bk8dtp34h.output\")",
+      "Bash(Select-Object -First 20)"
     ]
   }
 }

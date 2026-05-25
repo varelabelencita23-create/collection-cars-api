@@ -13,7 +13,7 @@ export const PRODUCT_CATEGORIES = [
 export type ProductCategory = (typeof PRODUCT_CATEGORIES)[number];
 
 export interface IProduct {
-  title: string;
+  title?: string;
   model: string;
   description?: string;
   category?: ProductCategory;
@@ -26,13 +26,19 @@ export interface IProduct {
   condition?: "nuevo" | "sin_uso" | "usado";
   /** Soft-delete flag; inactive products are excluded from public queries. */
   isActive: boolean;
+  /**
+   * Set to true only when an admin pauses the seller — distinguishes system-hidden
+   * products from ones the seller deleted manually.
+   * Cleared on reactivation or when the seller explicitly deletes the product.
+   */
+  pausedBySystem: boolean;
 }
 
 const productSchema = new Schema<IProduct>(
   {
     title: {
       type: String,
-      required: true,
+      required: false,
       trim: true,
     },
     model: {
@@ -82,8 +88,26 @@ const productSchema = new Schema<IProduct>(
       type: Boolean,
       default: true,
     },
+    pausedBySystem: {
+      type: Boolean,
+      default: false,
+    },
   },
   { timestamps: true }
 );
+
+// ─── Indexes ──────────────────────────────────────────────────────────────────
+
+// Home feed: isActive equality, then seller $in filter, then createdAt for sort
+productSchema.index({ isActive: 1, seller: 1, createdAt: -1 });
+
+// Brand filter in getProducts()
+productSchema.index({ isActive: 1, brand: 1 });
+
+// getMyProducts() — all products for a seller, newest first
+productSchema.index({ seller: 1, createdAt: -1 });
+
+// pause/reactivate: find only system-paused products to restore
+productSchema.index({ seller: 1, pausedBySystem: 1 });
 
 export default model<IProduct>("Product", productSchema);

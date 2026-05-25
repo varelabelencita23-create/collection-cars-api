@@ -37,14 +37,22 @@ export interface IUser extends Document {
   /** Product ObjectIds saved as favorites by this user. */
   favorites: Types.ObjectId[];
   isActive: boolean;
-  /** Weighted average of all received ratings (0–5, 1 decimal). Only meaningful for sellers. */
-  averageRating: number;
-  /** Total number of ratings received. Only meaningful for sellers. */
-  totalReviews: number;
+  isVerified: boolean;
+  /** SHA-256 hash of the 6-digit email-verification OTP. select: false. */
+  verificationCode?: string;
+  verificationCodeExpires?: Date;
+  /** Timestamp of the last OTP send — used to enforce the 60 s resend cooldown. select: false. */
+  verificationCodeSentAt?: Date;
   /** SHA-256 hash of the 6-digit password-reset code. Cleared after use. */
   resetPasswordToken?: string;
   /** UTC timestamp after which the reset code is no longer valid. */
   resetPasswordExpires?: Date;
+  /** Counts failed attempts on the current reset code. Voids code after 5. */
+  resetOtpAttempts: number;
+  /** Weighted average of all received ratings (0–5, 1 decimal). Only meaningful for sellers. */
+  averageRating: number;
+  /** Total number of ratings received. Only meaningful for sellers. */
+  totalReviews: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -124,10 +132,26 @@ const userSchema = new Schema<IUser>(
       default: 0,
       min: 0,
     },
+    isVerified: { type: Boolean, default: false },
+    verificationCode: { type: String, select: false },
+    verificationCodeExpires: { type: Date, select: false },
+    verificationCodeSentAt: { type: Date, select: false },
     resetPasswordToken: { type: String, select: false },
     resetPasswordExpires: { type: Date, select: false },
+    resetOtpAttempts: { type: Number, default: 0 },
   },
   { timestamps: true }
 );
+
+// ─── Indexes ──────────────────────────────────────────────────────────────────
+
+// Active seller lookup used on every getProducts() call
+userSchema.index({ role: 1, isActive: 1, sellerStatus: 1 });
+
+// Password reset: find user by token expiry (cleanup queries + fast lookup)
+userSchema.index({ resetPasswordExpires: 1 }, { sparse: true });
+
+// Email verification: TTL-style cleanup queries
+userSchema.index({ verificationCodeExpires: 1 }, { sparse: true });
 
 export default mongoose.model<IUser>("User", userSchema);

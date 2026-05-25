@@ -48,14 +48,19 @@ export const createPromotion = async (req: Request, res: Response): Promise<void
       return;
     }
 
-    const { type, order, linkedStoreId } = req.body;
+    const { type, order, linkedStoreId, isDefault } = req.body;
     if (!type) {
       res.status(400).json({ success: false, message: "type is required (offer | new_store)" });
       return;
     }
 
     const promotion = await promotionService.createPromotion(
-      { type: type as PromotionType, order: order ? Number(order) : undefined, linkedStoreId },
+      {
+        type: type as PromotionType,
+        order: order ? Number(order) : undefined,
+        linkedStoreId,
+        isDefault: isDefault === "true" || isDefault === true,
+      },
       imageFile
     );
     res.status(201).json({ success: true, promotion });
@@ -74,10 +79,11 @@ export const createPromotion = async (req: Request, res: Response): Promise<void
  */
 export const updatePromotion = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { isActive, order } = req.body;
+    const { isActive, order, isDefault } = req.body;
     const promotion = await promotionService.updatePromotion(req.params.id as string, {
       isActive: isActive !== undefined ? Boolean(isActive) : undefined,
       order: order !== undefined ? Number(order) : undefined,
+      isDefault: isDefault !== undefined ? Boolean(isDefault) : undefined,
     });
     res.status(200).json({ success: true, promotion });
   } catch (error: unknown) {

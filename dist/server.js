@@ -8,15 +8,22 @@ const app_1 = __importDefault(require("./src/app"));
 const db_1 = require("./src/config/db");
 const cloudinary_1 = require("./src/config/cloudinary");
 const brands_seed_1 = require("./src/seed/brands.seed");
+const User_model_1 = __importDefault(require("./src/models/User.model"));
 const PORT = process.env.PORT || 3000;
+// Trust first proxy (Railway, Render, etc.) so express-rate-limit sees the real client IP
+app_1.default.set("trust proxy", 1);
 const ROUTES = [
     "GET    /api/health",
     "POST   /api/auth/register",
+    "POST   /api/auth/verify-email",
+    "POST   /api/auth/resend-code",
     "POST   /api/auth/login",
     "POST   /api/auth/google",
     "GET    /api/auth/me",
     "POST   /api/auth/logout",
+    "POST   /api/auth/refresh",
     "POST   /api/auth/forgot-password",
+    "POST   /api/auth/verify-reset-code",
     "POST   /api/auth/reset-password",
     "GET    /api/brands",
     "GET    /api/brands/:id",
@@ -54,11 +61,23 @@ const ROUTES = [
     "DELETE /api/promotions/store/:storeId",
     "POST   /api/ratings",
     "GET    /api/ratings/seller/:id",
+    "POST   /api/reports",
+    "GET    /api/reports",
+    "PATCH  /api/reports/:id/status",
+    "POST   /api/suggestions",
+    "GET    /api/suggestions",
 ];
 const start = async () => {
     await (0, db_1.connectDB)();
     (0, cloudinary_1.connectCloudinary)();
+    // Migrate: grant isVerified = true to all users created before email verification was introduced.
+    // New users will have isVerified = false by default and must go through the OTP flow.
+    const migrated = await User_model_1.default.updateMany({ isVerified: { $exists: false } }, { $set: { isVerified: true } });
+    if (migrated.modifiedCount > 0) {
+        console.log(`[migration] ✅ ${migrated.modifiedCount} usuarios existentes marcados como verificados.`);
+    }
     await (0, brands_seed_1.seedBrands)();
+    await (0, brands_seed_1.ensureOthersBrand)();
     app_1.default.listen(PORT, () => {
         console.log(`\nServer running on http://localhost:${PORT}`);
         console.log(`Swagger docs:  http://localhost:${PORT}/api-docs\n`);

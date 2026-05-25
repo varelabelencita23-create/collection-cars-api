@@ -119,12 +119,26 @@ export const createProduct = async (req: Request, res: Response): Promise<void> 
 export const updateProduct = async (req: Request, res: Response): Promise<void> => {
   try {
     const files = req.files as Express.Multer.File[];
+
+    // keptImages: Cloudinary URLs the client wants to preserve.
+    // Sent as a repeated FormData field (one entry per URL) or a single string.
+    // We only accept values that look like https:// Cloudinary URLs.
+    let keptImages: string[] | undefined;
+    if (req.body.keptImages !== undefined) {
+      const raw = req.body.keptImages;
+      keptImages = (Array.isArray(raw) ? raw : [raw]).filter(
+        (u: unknown): u is string =>
+          typeof u === "string" && u.startsWith("https://")
+      );
+    }
+
     const product = await productService.updateProduct(
       req.params.id as string,
       req.body,
       files || [],
       req.user!.id,
-      req.user!.role
+      req.user!.role,
+      keptImages
     );
     res.status(200).json({ success: true, product });
   } catch (error: unknown) {

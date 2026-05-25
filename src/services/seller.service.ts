@@ -123,7 +123,11 @@ export const pauseSeller = async (requestId: string) => {
   if (user.isActive === false) throw new Error("Seller already deleted");
 
   await User.findByIdAndUpdate(request.user, { sellerStatus: "paused" });
-  await Product.updateMany({ seller: request.user }, { isActive: false });
+  // Only hide products that are currently active — already-deleted products are untouched
+  await Product.updateMany(
+    { seller: request.user, isActive: true },
+    { isActive: false, pausedBySystem: true }
+  );
 
   return { sellerStatus: "paused", isActive: true };
 };
@@ -142,7 +146,11 @@ export const reactivateSeller = async (requestId: string) => {
   if (user.isActive === false) throw new Error("Seller is deleted");
 
   await User.findByIdAndUpdate(request.user, { sellerStatus: "approved" });
-  await Product.updateMany({ seller: request.user }, { isActive: true });
+  // Only restore products that were hidden BY the system pause, not manually deleted ones
+  await Product.updateMany(
+    { seller: request.user, pausedBySystem: true },
+    { isActive: true, pausedBySystem: false }
+  );
 
   return { sellerStatus: "approved", isActive: true };
 };
@@ -156,7 +164,8 @@ export const deleteSeller = async (requestId: string) => {
   if (!request) throw new Error("Request not found");
 
   await User.findByIdAndUpdate(request.user, { isActive: false });
-  await Product.updateMany({ seller: request.user }, { isActive: false });
+  // Permanent deletion — clear pausedBySystem so products stay hidden regardless
+  await Product.updateMany({ seller: request.user }, { isActive: false, pausedBySystem: false });
 
   return { isActive: false };
 };

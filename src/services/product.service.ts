@@ -1,7 +1,19 @@
 import { Types } from "mongoose";
 import Product, { ProductCategory } from "../models/Product.model";
+import Brand from "../models/Brand.model";
 import User from "../models/User.model";
 import { uploadToCloudinary, deleteFromCloudinary } from "../config/cloudinary";
+import { getOthersBrandId } from "./brand.service";
+
+/**
+ * Validates that the given brand ID exists and is active.
+ * Falls back to the "Otros" system brand if the brand is missing or inactive.
+ */
+const resolveValidBrandId = async (brandId: string): Promise<string> => {
+  const brand = await Brand.findById(brandId).select("_id isActive");
+  if (brand && brand.isActive) return brandId;
+  return getOthersBrandId();
+};
 
 /**
  * Returns a paginated list of active products sorted by seller rating (desc), then by date.
@@ -51,6 +63,10 @@ export const getProducts = async (filters: {
     query.seller = { $in: activeSellerIds };
   }
 
+  // Fixed timestamps per request — keeps sort stable across all pages of the same session
+  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
   const [total, products] = await Promise.all([
     Product.countDocuments(query),
     Product.aggregate([
@@ -68,12 +84,51 @@ export const getProducts = async (filters: {
       },
       {
         $addFields: {
-          // Temporary field used only for sorting; removed in $project below
-          _sellerRating: { $ifNull: [{ $arrayElemAt: ["$sellerData.averageRating", 0] }, 0] },
           seller: { $arrayElemAt: ["$sellerData", 0] },
+
+          // Bayesian-smoothed reputation score.
+          // Sellers with 0 reviews get a neutral ~3.5 instead of 0, preventing
+          // new sellers from being buried below every rated seller.
+          // Formula: (reviews × rating + m × C) / (reviews + m)   m=3, C=3.5
+          _bayesianScore: {
+            $divide: [
+              {
+                $add: [
+                  {
+                    $multiply: [
+                      { $ifNull: [{ $arrayElemAt: ["$sellerData.totalReviews", 0] }, 0] },
+                      { $ifNull: [{ $arrayElemAt: ["$sellerData.averageRating", 0] }, 0] },
+                    ],
+                  },
+                  10.5,  // m × C = 3 × 3.5
+                ],
+              },
+              {
+                $add: [
+                  { $ifNull: [{ $arrayElemAt: ["$sellerData.totalReviews", 0] }, 0] },
+                  3,
+                ],
+              },
+            ],
+          },
+
+          // Recency bucket: 0 = last 7 days, 1 = last 30 days, 2 = older.
+          // Bucket 0 always surfaces first so newly uploaded products are immediately visible.
+          _recencyBucket: {
+            $switch: {
+              branches: [
+                { case: { $gte: ["$createdAt", sevenDaysAgo] }, then: 0 },
+                { case: { $gte: ["$createdAt", thirtyDaysAgo] }, then: 1 },
+              ],
+              default: 2,
+            },
+          },
         },
       },
-      { $sort: { _sellerRating: -1, createdAt: -1 } },
+      // Primary: recency bucket (recent products surface first regardless of seller rating)
+      // Secondary: bayesian reputation (quality signal within each bucket)
+      // Tertiary: creation date (deterministic tie-breaker for stable pagination)
+      { $sort: { _recencyBucket: 1, _bayesianScore: -1, createdAt: -1 } },
       { $skip: (page - 1) * limit },
       { $limit: limit },
       {
@@ -90,7 +145,7 @@ export const getProducts = async (filters: {
           brand: { $arrayElemAt: ["$brandData", 0] },
         },
       },
-      { $project: { sellerData: 0, brandData: 0, _sellerRating: 0 } },
+      { $project: { sellerData: 0, brandData: 0, _bayesianScore: 0, _recencyBucket: 0 } },
     ]),
   ]);
 
@@ -165,11 +220,12 @@ export const createProduct = async (
   if (!files || files.length === 0) throw new Error("At least 1 image is required");
   if (files.length > 3) throw new Error("Maximum 3 images allowed");
 
-  const images = await Promise.all(
-    files.map((f) => uploadToCloudinary(f.buffer, "products"))
-  );
+  const [images, resolvedBrand] = await Promise.all([
+    Promise.all(files.map((f) => uploadToCloudinary(f.buffer, "products"))),
+    resolveValidBrandId(data.brand),
+  ]);
 
-  return Product.create({ ...data, images, seller: sellerId });
+  return Product.create({ ...data, brand: resolvedBrand, images, seller: sellerId });
 };
 
 /**
@@ -192,7 +248,11 @@ export const updateProduct = async (
   }>,
   files: Express.Multer.File[],
   userId: string,
-  userRole: string
+  userRole: string,
+  /** Cloudinary URLs from the existing product that the client wants to keep.
+   *  When provided, only these URLs survive; any URL not in the list is deleted
+   *  from Cloudinary. When undefined, existing images are left untouched. */
+  keptImages?: string[]
 ) => {
   const product = await Product.findById(id);
   if (!product) throw new Error("Product not found");
@@ -202,14 +262,35 @@ export const updateProduct = async (
 
   const update: Record<string, unknown> = { ...data };
 
-  if (files && files.length > 0) {
-    if (files.length > 3) throw new Error("Máximo 3 fotos por producto");
-    if (product.images?.length) {
-      await Promise.all(product.images.map((url) => deleteFromCloudinary(url)));
+  if (data.brand) {
+    update.brand = await resolveValidBrandId(data.brand);
+  }
+
+  const hasNewFiles = files && files.length > 0;
+  const hasImageUpdate = hasNewFiles || keptImages !== undefined;
+
+  if (hasImageUpdate) {
+    // Kept images: explicit list if provided, otherwise all current images stay
+    const kept = keptImages ?? [...(product.images ?? [])];
+
+    const newCount = hasNewFiles ? files.length : 0;
+    const totalCount = kept.length + newCount;
+
+    if (totalCount === 0) throw new Error("El producto debe tener al menos 1 imagen");
+    if (totalCount > 3) throw new Error("Máximo 3 fotos por producto");
+
+    // Only delete from Cloudinary the URLs explicitly dropped by the client
+    const removedUrls = (product.images ?? []).filter((url) => !kept.includes(url));
+    if (removedUrls.length > 0) {
+      await Promise.all(removedUrls.map((url) => deleteFromCloudinary(url)));
     }
-    update.images = await Promise.all(
-      files.map((f) => uploadToCloudinary(f.buffer, "products"))
-    );
+
+    // Upload new files and append them after the kept images
+    const uploadedUrls = hasNewFiles
+      ? await Promise.all(files.map((f) => uploadToCloudinary(f.buffer, "products")))
+      : [];
+
+    update.images = [...kept, ...uploadedUrls];
   }
 
   return Product.findByIdAndUpdate(id, update, { new: true, runValidators: true });
@@ -232,6 +313,7 @@ export const deleteProduct = async (
   }
 
   product.isActive = false;
+  product.pausedBySystem = false; // Explicit delete — must not be resurrected on seller reactivation
   await product.save();
   return product;
 };

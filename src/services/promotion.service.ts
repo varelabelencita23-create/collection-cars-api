@@ -2,7 +2,7 @@ import Promotion from "../models/Promotion.model";
 import { PromotionType } from "../models/Promotion.model";
 import { uploadToCloudinary, deleteFromCloudinary } from "../config/cloudinary";
 
-const MAX_OFFER_PROMOTIONS = 4;
+const MAX_OFFER_PROMOTIONS = 10;
 const MAX_STORE_PROMOTIONS = 10;
 
 const POPULATE_STORE = {
@@ -31,15 +31,17 @@ export const getAllPromotions = async (type?: string) => {
  * @throws If the type-specific active limit is reached or no image is provided
  */
 export const createPromotion = async (
-  data: { type: PromotionType; order?: number; linkedStoreId?: string },
+  data: { type: PromotionType; order?: number; linkedStoreId?: string; isDefault?: boolean },
   imageFile: Express.Multer.File
 ) => {
-  const limit = data.type === "new_store" ? MAX_STORE_PROMOTIONS : MAX_OFFER_PROMOTIONS;
-  const activeCount = await Promotion.countDocuments({ type: data.type, isActive: true });
-  if (activeCount >= limit) {
-    throw new Error(
-      `Maximum ${limit} active ${data.type === "new_store" ? "store" : "offer"} promotions allowed.`
-    );
+  if (!data.isDefault) {
+    const limit = data.type === "new_store" ? MAX_STORE_PROMOTIONS : MAX_OFFER_PROMOTIONS;
+    const activeCount = await Promotion.countDocuments({ type: data.type, isActive: true, isDefault: { $ne: true } });
+    if (activeCount >= limit) {
+      throw new Error(
+        `Maximum ${limit} active ${data.type === "new_store" ? "store" : "offer"} promotions allowed.`
+      );
+    }
   }
 
   const imageUrl = await uploadToCloudinary(imageFile.buffer, "promotions");
@@ -47,6 +49,7 @@ export const createPromotion = async (
   const created = await Promotion.create({
     imageUrl,
     type: data.type,
+    isDefault: data.isDefault ?? false,
     order: data.order ?? 0,
     ...(data.linkedStoreId && { linkedStoreId: data.linkedStoreId }),
   });
@@ -61,14 +64,14 @@ export const createPromotion = async (
  */
 export const updatePromotion = async (
   id: string,
-  data: { isActive?: boolean; order?: number }
+  data: { isActive?: boolean; order?: number; isDefault?: boolean }
 ) => {
   const promotion = await Promotion.findById(id);
   if (!promotion) throw new Error("Promotion not found");
 
-  if (data.isActive === true && !promotion.isActive) {
+  if (data.isActive === true && !promotion.isActive && !promotion.isDefault) {
     const limit = promotion.type === "new_store" ? MAX_STORE_PROMOTIONS : MAX_OFFER_PROMOTIONS;
-    const activeCount = await Promotion.countDocuments({ type: promotion.type, isActive: true });
+    const activeCount = await Promotion.countDocuments({ type: promotion.type, isActive: true, isDefault: { $ne: true } });
     if (activeCount >= limit) {
       throw new Error(
         `Maximum ${limit} active ${promotion.type === "new_store" ? "store" : "offer"} promotions allowed.`

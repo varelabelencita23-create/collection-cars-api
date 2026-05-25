@@ -1,0 +1,94 @@
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.updateReportStatus = exports.getReports = exports.createReport = void 0;
+const reportService = __importStar(require("../services/report.service"));
+const Report_model_1 = require("../models/Report.model");
+const createReport = async (req, res) => {
+    try {
+        const { targetType, targetId, reason, description } = req.body;
+        const reporter = req.user.id;
+        if (!targetType || !targetId || !reason) {
+            res.status(400).json({ success: false, message: "targetType, targetId y reason son requeridos" });
+            return;
+        }
+        if (!["product", "user", "store"].includes(targetType)) {
+            res.status(400).json({ success: false, message: "targetType inválido" });
+            return;
+        }
+        if (!Report_model_1.REPORT_REASONS.includes(reason)) {
+            res.status(400).json({ success: false, message: "reason inválido" });
+            return;
+        }
+        const report = await reportService.createReport({ reporter, targetType, targetId, reason, description });
+        res.status(201).json({ success: true, report });
+    }
+    catch (error) {
+        const msg = error instanceof Error ? error.message : "Error al crear reporte";
+        res.status(500).json({ success: false, message: msg });
+    }
+};
+exports.createReport = createReport;
+const getReports = async (req, res) => {
+    try {
+        const status = typeof req.query.status === "string" ? req.query.status : undefined;
+        const reports = await reportService.getReports(status);
+        res.status(200).json({ success: true, reports });
+    }
+    catch (error) {
+        const msg = error instanceof Error ? error.message : "Error al obtener reportes";
+        res.status(500).json({ success: false, message: msg });
+    }
+};
+exports.getReports = getReports;
+const updateReportStatus = async (req, res) => {
+    try {
+        const id = req.params.id;
+        const status = String(req.body.status ?? "");
+        if (!["pending", "reviewed", "dismissed"].includes(status)) {
+            res.status(400).json({ success: false, message: "status inválido" });
+            return;
+        }
+        const report = await reportService.updateReportStatus(id, status);
+        res.status(200).json({ success: true, report });
+    }
+    catch (error) {
+        const msg = error instanceof Error ? error.message : "Error al actualizar reporte";
+        const statusCode = msg === "Report not found" ? 404 : 500;
+        res.status(statusCode).json({ success: false, message: msg });
+    }
+};
+exports.updateReportStatus = updateReportStatus;
+//# sourceMappingURL=report.controller.js.map

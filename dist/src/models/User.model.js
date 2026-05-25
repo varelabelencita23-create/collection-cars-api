@@ -104,8 +104,20 @@ const userSchema = new mongoose_1.Schema({
         default: 0,
         min: 0,
     },
+    isVerified: { type: Boolean, default: false },
+    verificationCode: { type: String, select: false },
+    verificationCodeExpires: { type: Date, select: false },
+    verificationCodeSentAt: { type: Date, select: false },
     resetPasswordToken: { type: String, select: false },
     resetPasswordExpires: { type: Date, select: false },
+    resetOtpAttempts: { type: Number, default: 0 },
 }, { timestamps: true });
+// ─── Indexes ──────────────────────────────────────────────────────────────────
+// Active seller lookup used on every getProducts() call
+userSchema.index({ role: 1, isActive: 1, sellerStatus: 1 });
+// Password reset: find user by token expiry (cleanup queries + fast lookup)
+userSchema.index({ resetPasswordExpires: 1 }, { sparse: true });
+// Email verification: TTL-style cleanup queries
+userSchema.index({ verificationCodeExpires: 1 }, { sparse: true });
 exports.default = mongoose_1.default.model("User", userSchema);
 //# sourceMappingURL=User.model.js.map

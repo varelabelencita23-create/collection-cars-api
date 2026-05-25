@@ -13,10 +13,15 @@ import favoriteRoutes from "./routes/favorite.routes";
 import userRoutes from "./routes/user.routes";
 import promotionRoutes from "./routes/promotion.routes";
 import ratingRoutes from "./routes/rating.routes";
+import reportRoutes from "./routes/report.routes";
+import suggestionRoutes from "./routes/suggestion.routes";
 import { swaggerSpec } from "./config/swagger";
 import { notFoundHandler, errorHandler } from "./middleware/error.middleware";
+import { checkEmailConfigOnStartup } from "./config/email";
 
 const app: Application = express();
+
+checkEmailConfigOnStartup();
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -62,6 +67,8 @@ app.use("/api/stores", storeRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/promotions", promotionRoutes);
 app.use("/api/ratings", ratingRoutes);
+app.use("/api/reports", reportRoutes);
+app.use("/api/suggestions", suggestionRoutes);
 
 // 404 — must come after all routes
 app.use(notFoundHandler);

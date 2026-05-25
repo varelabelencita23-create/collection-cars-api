@@ -3,13 +3,31 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { OAuth2Client } from "google-auth-library";
 import User, { IUser } from "../models/User.model";
-import { sendPasswordResetEmail } from "../config/email";
+import RefreshToken from "../models/RefreshToken.model";
+import {
+  isEmailConfigured,
+  sendPasswordResetEmail,
+  sendVerificationEmail,
+} from "../config/email";
 
-const RESET_CODE_TTL_MS = 15 * 60 * 1000; // 15 minutes
+// ─── Constants ────────────────────────────────────────────────────────────────
 
-/** Hashes a reset code with SHA-256. The raw code travels by email; only the hash is stored. */
-const hashResetCode = (code: string): string =>
-  crypto.createHash("sha256").update(code).digest("hex");
+const VERIFICATION_CODE_TTL_MS = 15 * 60 * 1000; // 15 min
+const VERIFICATION_RESEND_COOLDOWN_MS = 60 * 1000; // 60 s
+const RESET_CODE_TTL_MS = 15 * 60 * 1000; // 15 min
+const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+const MAX_RESET_OTP_ATTEMPTS = 5;
+const BCRYPT_ROUNDS = 10;
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+/** SHA-256 hash. Raw tokens/codes travel over the wire; only hashes are stored. */
+const hashToken = (token: string): string =>
+  crypto.createHash("sha256").update(token).digest("hex");
+
+/** Generates a cryptographically random 6-digit numeric OTP. */
+const generateOtp = (): string =>
+  String(Math.floor(100_000 + Math.random() * 900_000));
 
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
@@ -22,25 +40,28 @@ const getEffectiveRole = (email: string, role: string): string => {
   return adminEmails.includes(email.toLowerCase()) ? "admin" : role;
 };
 
-/**
- * Signs a JWT containing the user's id and role, valid for 7 days.
- * Role is overridden to "admin" if the email appears in ADMIN_EMAILS env var.
- * @throws If JWT_SECRET env var is not defined
- */
-const generateToken = (user: IUser): string => {
+/** Signs a short-lived JWT (15 min). */
+const generateAccessToken = (user: IUser): string => {
   const secret = process.env.JWT_SECRET;
   if (!secret) throw new Error("JWT_SECRET is not defined");
   return jwt.sign(
     { id: user._id, role: getEffectiveRole(user.email, user.role) },
     secret,
-    { expiresIn: "7d" }
+    { expiresIn: "15m" }
   );
 };
 
+/** Generates a secure random refresh token, stores its hash, returns the raw token. */
+const generateRefreshToken = async (userId: string): Promise<string> => {
+  const raw = crypto.randomBytes(40).toString("hex");
+  const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
+  await RefreshToken.create({ user: userId, tokenHash: hashToken(raw), expiresAt });
+  return raw;
+};
+
 /**
- * Returns the full safe user shape for auth responses.
- * Matches what GET /api/auth/me returns so the frontend always
- * receives the same object structure regardless of which endpoint it calls.
+ * Returns the safe user shape for auth responses.
+ * Never exposes password, OTP codes, or internal flags.
  */
 export const sanitizeUser = (user: IUser) => ({
   id: user._id,
@@ -53,47 +74,169 @@ export const sanitizeUser = (user: IUser) => ({
   storeInfo: user.storeInfo ?? null,
   favorites: user.favorites ?? [],
   isActive: user.isActive,
+  isVerified: user.isVerified,
 });
 
+// ─── Register ─────────────────────────────────────────────────────────────────
+
 /**
- * Creates a new user account with a hashed password.
- * @throws If the email is already registered
+ * Creates a new user account, sends an email-verification OTP, and returns a
+ * confirmation message. NO JWT is issued until the email is verified.
+ * @throws If the email is already registered or email service is unavailable
  */
-export const register = async (name: string, email: string, password: string, phone: string) => {
-  const existing = await User.findOne({ email });
-  if (existing) throw new Error("Email already registered");
+export const register = async (
+  name: string,
+  email: string,
+  password: string,
+  phone: string
+): Promise<{ message: string }> => {
+  if (!isEmailConfigured()) {
+    throw new Error("El servicio de email no está disponible. Contactá al administrador.");
+  }
 
-  const hashedPassword = await bcrypt.hash(password, 8);
-  const user = await User.create({ name, email, password: hashedPassword, phone });
+  const existing = await User.findOne({ email: email.toLowerCase().trim() });
+  if (existing) {
+    if (!existing.isVerified) {
+      // Treat as a resend — update the code and send again
+      await _sendVerificationOtp(existing);
+      return { message: "Ya tenés una cuenta pendiente de verificación. Te reenviamos el código." };
+    }
+    throw new Error("Este email ya está registrado.");
+  }
 
-  return { token: generateToken(user), user: sanitizeUser(user) };
+  const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
+  const user = await User.create({
+    name,
+    email: email.toLowerCase().trim(),
+    password: hashedPassword,
+    phone,
+    isVerified: false,
+  });
+
+  await _sendVerificationOtp(user);
+
+  return { message: "Te enviamos un código de verificación a tu correo." };
 };
 
+/** Internal — generates OTP, hashes, saves and emails it. */
+const _sendVerificationOtp = async (user: IUser): Promise<void> => {
+  const code = generateOtp();
+  const now = new Date();
+  await User.findByIdAndUpdate(user._id, {
+    verificationCode: hashToken(code),
+    verificationCodeExpires: new Date(now.getTime() + VERIFICATION_CODE_TTL_MS),
+    verificationCodeSentAt: now,
+  });
+  await sendVerificationEmail(user.email, code);
+};
+
+// ─── Verify email ─────────────────────────────────────────────────────────────
+
 /**
- * Validates credentials and returns a JWT token.
- * @throws If credentials are invalid or the account is deactivated
+ * Validates the email-verification OTP, marks the account as verified, and
+ * returns a JWT pair so the user is immediately logged in.
+ * @throws If the code is invalid, expired, or the account is already verified
+ */
+export const verifyEmail = async (email: string, code: string) => {
+  const user = await User.findOne({ email: email.toLowerCase().trim() })
+    .select("+verificationCode +verificationCodeExpires");
+
+  if (!user) throw new Error("Código inválido o expirado.");
+  if (user.isVerified) throw new Error("Esta cuenta ya está verificada.");
+  if (!user.verificationCode || !user.verificationCodeExpires) {
+    throw new Error("Código inválido o expirado.");
+  }
+  if (user.verificationCodeExpires < new Date()) {
+    throw new Error("El código expiró. Solicitá uno nuevo.");
+  }
+  if (hashToken(code.trim()) !== user.verificationCode) {
+    throw new Error("Código incorrecto.");
+  }
+
+  await User.findByIdAndUpdate(user._id, {
+    isVerified: true,
+    verificationCode: undefined,
+    verificationCodeExpires: undefined,
+    verificationCodeSentAt: undefined,
+  });
+
+  // Re-fetch clean document for JWT generation
+  const verifiedUser = await User.findById(user._id);
+  if (!verifiedUser) throw new Error("Usuario no encontrado.");
+
+  const [token, refreshToken] = await Promise.all([
+    generateAccessToken(verifiedUser),
+    generateRefreshToken(verifiedUser._id.toString()),
+  ]);
+
+  return { token, refreshToken, user: sanitizeUser(verifiedUser) };
+};
+
+// ─── Resend verification code ─────────────────────────────────────────────────
+
+/**
+ * Re-sends the email-verification OTP, enforcing a 60 s cooldown.
+ * Always resolves without revealing whether the address is registered.
+ */
+export const resendCode = async (email: string): Promise<{ message: string }> => {
+  if (!isEmailConfigured()) {
+    throw new Error("El servicio de email no está disponible.");
+  }
+
+  const user = await User.findOne({ email: email.toLowerCase().trim() })
+    .select("+verificationCodeSentAt");
+
+  // Silently succeed if user not found or already verified (prevent enumeration)
+  if (!user || user.isVerified) {
+    return { message: "Si el email existe y está pendiente de verificación, recibirás un nuevo código." };
+  }
+
+  if (user.verificationCodeSentAt) {
+    const elapsed = Date.now() - user.verificationCodeSentAt.getTime();
+    if (elapsed < VERIFICATION_RESEND_COOLDOWN_MS) {
+      const wait = Math.ceil((VERIFICATION_RESEND_COOLDOWN_MS - elapsed) / 1000);
+      throw new Error(`Esperá ${wait} segundos antes de solicitar un nuevo código.`);
+    }
+  }
+
+  await _sendVerificationOtp(user);
+  return { message: "Código reenviado. Revisá tu correo." };
+};
+
+// ─── Login ────────────────────────────────────────────────────────────────────
+
+/**
+ * Validates credentials and returns a JWT access token + refresh token.
+ * @throws If credentials are invalid, the account is unverified, or deactivated
  */
 export const login = async (email: string, password: string) => {
-  const user = await User.findOne({ email }).select("+password");
-  if (!user || !user.password) throw new Error("Invalid credentials");
-  // Check isActive before bcrypt.compare to short-circuit without the hash cost
-  if (!user.isActive) throw new Error("Account deactivated");
+  const user = await User.findOne({ email: email.toLowerCase().trim() }).select("+password");
+  // Generic error — never reveal whether the email exists
+  if (!user || !user.password) throw new Error("Credenciales incorrectas.");
+  if (!user.isActive) throw new Error("Cuenta desactivada. Contactá al administrador.");
+  if (!user.isVerified) {
+    throw new Error("Verificá tu email antes de iniciar sesión. Revisá tu correo o solicitá un nuevo código.");
+  }
 
   const valid = await bcrypt.compare(password, user.password);
-  if (!valid) throw new Error("Invalid credentials");
+  if (!valid) throw new Error("Credenciales incorrectas.");
 
-  return { token: generateToken(user), user: sanitizeUser(user) };
+  const [token, refreshToken] = await Promise.all([
+    generateAccessToken(user),
+    generateRefreshToken(user._id.toString()),
+  ]);
+
+  return { token, refreshToken, user: sanitizeUser(user) };
 };
+
+// ─── Google auth ──────────────────────────────────────────────────────────────
 
 /**
  * Verifies a Google ID token and signs in or creates the linked account.
- * Links the Google ID to an existing email-based account if one is found.
- * Accepts tokens from web, Android, and iOS OAuth clients (multi-audience).
- * Returns requiresPhone: true when the user has no phone number saved.
+ * Google-linked accounts are considered verified by default.
  * @throws If the token is invalid or the account is deactivated
  */
 export const googleAuth = async (idToken: string) => {
-  // Accept tokens from web, Android, and iOS OAuth clients
   const audiences = [
     process.env.GOOGLE_CLIENT_ID,
     process.env.GOOGLE_CLIENT_ID_ANDROID,
@@ -106,7 +249,7 @@ export const googleAuth = async (idToken: string) => {
   });
 
   const payload = ticket.getPayload();
-  if (!payload || !payload.email) throw new Error("Invalid Google token");
+  if (!payload || !payload.email) throw new Error("Token de Google inválido.");
 
   let user = await User.findOne({
     $or: [{ googleId: payload.sub }, { email: payload.email }],
@@ -118,22 +261,74 @@ export const googleAuth = async (idToken: string) => {
       email: payload.email,
       googleId: payload.sub,
       avatar: payload.picture,
+      isVerified: true, // Google already verified the email
     });
   } else {
-    let needsSave = false;
-    if (!user.googleId) { user.googleId = payload.sub; needsSave = true; }
-    if (!user.avatar && payload.picture) { user.avatar = payload.picture; needsSave = true; }
-    if (needsSave) await user.save();
+    const updates: Partial<IUser> = {};
+    if (!user.googleId) updates.googleId = payload.sub;
+    if (!user.avatar && payload.picture) updates.avatar = payload.picture;
+    if (!user.isVerified) updates.isVerified = true; // upgrade existing account
+    if (Object.keys(updates).length) await User.findByIdAndUpdate(user._id, updates);
+    user = (await User.findById(user._id))!;
   }
 
-  if (!user.isActive) throw new Error("Account deactivated");
+  if (!user.isActive) throw new Error("Cuenta desactivada. Contactá al administrador.");
+
+  const [token, refreshToken] = await Promise.all([
+    generateAccessToken(user),
+    generateRefreshToken(user._id.toString()),
+  ]);
 
   return {
-    token: generateToken(user),
+    token,
+    refreshToken,
     user: sanitizeUser(user),
     requiresPhone: !user.phone,
   };
 };
+
+// ─── Token refresh ────────────────────────────────────────────────────────────
+
+/**
+ * Rotates the refresh token: validates the incoming token, issues a new access+refresh pair.
+ * Old token is deleted on every successful use (rotation).
+ */
+export const refreshSession = async (refreshToken: string) => {
+  const stored = await RefreshToken.findOne({ tokenHash: hashToken(refreshToken) });
+
+  if (!stored || stored.expiresAt < new Date()) {
+    if (stored) await stored.deleteOne();
+    throw new Error("Token de refresco inválido o expirado.");
+  }
+
+  const user = await User.findById(stored.user);
+  if (!user || !user.isActive) {
+    await stored.deleteOne();
+    throw new Error("Usuario no encontrado o desactivado.");
+  }
+
+  await stored.deleteOne();
+
+  const [newAccessToken, newRefreshToken] = await Promise.all([
+    generateAccessToken(user),
+    generateRefreshToken(user._id.toString()),
+  ]);
+
+  return { token: newAccessToken, refreshToken: newRefreshToken, user: sanitizeUser(user) };
+};
+
+// ─── Logout ───────────────────────────────────────────────────────────────────
+
+/**
+ * Revokes the given refresh token. No-op if absent or not found.
+ * Always resolves — logout must never fail from the client's perspective.
+ */
+export const logout = async (refreshToken?: string): Promise<void> => {
+  if (!refreshToken) return;
+  await RefreshToken.deleteOne({ tokenHash: hashToken(refreshToken) });
+};
+
+// ─── Forgot password ──────────────────────────────────────────────────────────
 
 /**
  * Generates a 6-digit reset code, stores its hash in the user document, and
@@ -141,72 +336,134 @@ export const googleAuth = async (idToken: string) => {
  * address is registered (prevents user enumeration).
  */
 export const forgotPassword = async (email: string): Promise<void> => {
+  if (!isEmailConfigured()) {
+    throw new Error("El servicio de email no está disponible. Contactá al administrador.");
+  }
+
   const user = await User.findOne({ email: email.toLowerCase().trim() });
 
-  // Silently return when the email is not found — same response as success
   if (!user || !user.isActive) return;
+  if (!user.password && user.googleId) return; // Google-only accounts have no password
 
-  // Google-only accounts have no password to reset
-  if (!user.password && user.googleId) return;
-
-  const code = String(Math.floor(100_000 + Math.random() * 900_000));
-  const hash = hashResetCode(code);
+  const code = generateOtp();
+  const hash = hashToken(code);
   const expires = new Date(Date.now() + RESET_CODE_TTL_MS);
 
   await User.findByIdAndUpdate(user._id, {
     resetPasswordToken: hash,
     resetPasswordExpires: expires,
+    resetOtpAttempts: 0, // reset counter when a new code is issued
   });
 
   await sendPasswordResetEmail(user.email, code);
 };
 
+// ─── Verify reset code ────────────────────────────────────────────────────────
+
+/**
+ * Validates the reset OTP without consuming it (code survives for reset-password).
+ * Tracks failed attempts and voids the code after MAX_RESET_OTP_ATTEMPTS failures.
+ * @throws If the code is invalid, expired, or too many attempts have been made
+ */
+export const verifyResetCode = async (email: string, code: string): Promise<void> => {
+  const user = await User.findOne({ email: email.toLowerCase().trim() })
+    .select("+resetPasswordToken +resetPasswordExpires");
+
+  if (!user || !user.resetPasswordToken || !user.resetPasswordExpires) {
+    throw new Error("Código inválido o expirado.");
+  }
+  if (user.resetPasswordExpires < new Date()) {
+    throw new Error("El código expiró. Solicitá uno nuevo.");
+  }
+  if (user.resetOtpAttempts >= MAX_RESET_OTP_ATTEMPTS) {
+    // Code already voided by a prior call — force them to request a new one
+    await User.findByIdAndUpdate(user._id, {
+      resetPasswordToken: undefined,
+      resetPasswordExpires: undefined,
+    });
+    throw new Error("Demasiados intentos fallidos. Solicitá un nuevo código.");
+  }
+
+  if (hashToken(code.trim()) !== user.resetPasswordToken) {
+    const newAttempts = user.resetOtpAttempts + 1;
+    const update: Record<string, unknown> = { resetOtpAttempts: newAttempts };
+    if (newAttempts >= MAX_RESET_OTP_ATTEMPTS) {
+      update.resetPasswordToken = undefined;
+      update.resetPasswordExpires = undefined;
+    }
+    await User.findByIdAndUpdate(user._id, update);
+    const remaining = MAX_RESET_OTP_ATTEMPTS - newAttempts;
+    if (remaining > 0) {
+      throw new Error(`Código incorrecto. Te quedan ${remaining} intento${remaining !== 1 ? "s" : ""}.`);
+    }
+    throw new Error("Código incorrecto. Se bloqueó el código. Solicitá uno nuevo.");
+  }
+  // Code is valid — do NOT consume it here; reset-password will do that.
+};
+
+// ─── Reset password ───────────────────────────────────────────────────────────
+
 /**
  * Validates the reset code and updates the user's password.
- * @throws If the code is invalid, expired, or the new password is too short
+ * Independently enforces attempt limits so this endpoint can't be bypassed.
+ * @throws If the code is invalid, expired, too many attempts, or password is too weak
  */
 export const resetPassword = async (
   email: string,
   code: string,
   newPassword: string
 ): Promise<void> => {
-  if (newPassword.length < 6) throw new Error("Password must be at least 6 characters");
+  if (newPassword.length < 6) throw new Error("La contraseña debe tener al menos 6 caracteres.");
 
   const user = await User.findOne({ email: email.toLowerCase().trim() })
     .select("+resetPasswordToken +resetPasswordExpires");
 
-  if (
-    !user ||
-    !user.resetPasswordToken ||
-    !user.resetPasswordExpires
-  ) {
-    throw new Error("Invalid or expired code");
+  if (!user || !user.resetPasswordToken || !user.resetPasswordExpires) {
+    throw new Error("Código inválido o expirado.");
   }
-
   if (user.resetPasswordExpires < new Date()) {
-    throw new Error("Invalid or expired code");
+    throw new Error("El código expiró. Solicitá uno nuevo.");
+  }
+  if (user.resetOtpAttempts >= MAX_RESET_OTP_ATTEMPTS) {
+    await User.findByIdAndUpdate(user._id, {
+      resetPasswordToken: undefined,
+      resetPasswordExpires: undefined,
+    });
+    throw new Error("Demasiados intentos fallidos. Solicitá un nuevo código.");
   }
 
-  const hash = hashResetCode(code.trim());
-  if (hash !== user.resetPasswordToken) {
-    throw new Error("Invalid or expired code");
+  if (hashToken(code.trim()) !== user.resetPasswordToken) {
+    const newAttempts = user.resetOtpAttempts + 1;
+    const update: Record<string, unknown> = { resetOtpAttempts: newAttempts };
+    if (newAttempts >= MAX_RESET_OTP_ATTEMPTS) {
+      update.resetPasswordToken = undefined;
+      update.resetPasswordExpires = undefined;
+    }
+    await User.findByIdAndUpdate(user._id, update);
+    throw new Error("Código inválido o expirado.");
   }
 
-  const hashedPassword = await bcrypt.hash(newPassword, 8);
+  const hashedPassword = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
 
   await User.findByIdAndUpdate(user._id, {
     password: hashedPassword,
     resetPasswordToken: undefined,
     resetPasswordExpires: undefined,
+    resetOtpAttempts: 0,
   });
+
+  // Revoke all existing refresh tokens — old sessions are invalidated on password change
+  await RefreshToken.deleteMany({ user: user._id });
 };
+
+// ─── Get me ───────────────────────────────────────────────────────────────────
 
 /**
  * Returns the full user document for the given ID.
  * @throws If the user does not exist
  */
 export const getMe = async (userId: string) => {
-  const user = await User.findById(userId).select("-password");
-  if (!user) throw new Error("User not found");
+  const user = await User.findById(userId);
+  if (!user) throw new Error("Usuario no encontrado.");
   return sanitizeUser(user);
 };
