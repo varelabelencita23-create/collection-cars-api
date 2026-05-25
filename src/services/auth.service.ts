@@ -118,7 +118,8 @@ export const register = async (
   return { message: "Te enviamos un código de verificación a tu correo." };
 };
 
-/** Internal — generates OTP, hashes, saves and emails it. */
+/** Internal — generates OTP, hashes, saves and emails it.
+ *  Email is fire-and-forget so SMTP latency never blocks the HTTP response. */
 const _sendVerificationOtp = async (user: IUser): Promise<void> => {
   const code = generateOtp();
   const now = new Date();
@@ -127,7 +128,7 @@ const _sendVerificationOtp = async (user: IUser): Promise<void> => {
     verificationCodeExpires: new Date(now.getTime() + VERIFICATION_CODE_TTL_MS),
     verificationCodeSentAt: now,
   });
-  await sendVerificationEmail(user.email, code);
+  sendVerificationEmail(user.email, code).catch(() => {});
 };
 
 // ─── Verify email ─────────────────────────────────────────────────────────────

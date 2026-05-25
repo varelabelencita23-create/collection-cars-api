@@ -3,6 +3,7 @@ import app from "./src/app";
 import { connectDB } from "./src/config/db";
 import { connectCloudinary } from "./src/config/cloudinary";
 import { seedBrands, ensureOthersBrand } from "./src/seed/brands.seed";
+import { checkEmailConfigOnStartup, verifyEmailTransport } from "./src/config/email";
 import User from "./src/models/User.model";
 
 const PORT = process.env.PORT || 3000;
@@ -83,6 +84,8 @@ const start = async () => {
   await seedBrands();
   await ensureOthersBrand();
 
+  checkEmailConfigOnStartup();
+
   app.listen(PORT, () => {
     console.log(`\nServer running on http://localhost:${PORT}`);
     console.log(`Swagger docs:  http://localhost:${PORT}/api-docs\n`);
@@ -90,6 +93,9 @@ const start = async () => {
     ROUTES.forEach((r) => console.log(" ", r));
     console.log("");
   });
+
+  // Verifica conectividad SMTP en background — no bloquea el arranque
+  verifyEmailTransport();
 };
 
 start().catch(console.error);

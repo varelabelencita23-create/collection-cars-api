@@ -8,6 +8,7 @@ const app_1 = __importDefault(require("./src/app"));
 const db_1 = require("./src/config/db");
 const cloudinary_1 = require("./src/config/cloudinary");
 const brands_seed_1 = require("./src/seed/brands.seed");
+const email_1 = require("./src/config/email");
 const User_model_1 = __importDefault(require("./src/models/User.model"));
 const PORT = process.env.PORT || 3000;
 // Trust first proxy (Railway, Render, etc.) so express-rate-limit sees the real client IP
@@ -78,6 +79,7 @@ const start = async () => {
     }
     await (0, brands_seed_1.seedBrands)();
     await (0, brands_seed_1.ensureOthersBrand)();
+    (0, email_1.checkEmailConfigOnStartup)();
     app_1.default.listen(PORT, () => {
         console.log(`\nServer running on http://localhost:${PORT}`);
         console.log(`Swagger docs:  http://localhost:${PORT}/api-docs\n`);
@@ -85,6 +87,8 @@ const start = async () => {
         ROUTES.forEach((r) => console.log(" ", r));
         console.log("");
     });
+    // Verifica conectividad SMTP en background — no bloquea el arranque
+    (0, email_1.verifyEmailTransport)();
 };
 start().catch(console.error);
 //# sourceMappingURL=server.js.map
