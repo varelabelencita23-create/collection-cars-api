@@ -95,8 +95,7 @@ const register = async (name, email, password, phone) => {
     return { message: "Te enviamos un código de verificación a tu correo." };
 };
 exports.register = register;
-/** Internal — generates OTP, hashes, saves and emails it.
- *  Email is fire-and-forget so SMTP latency never blocks the HTTP response. */
+/** Internal — generates OTP, hashes, saves and emails it. Fire-and-forget. */
 const _sendVerificationOtp = async (user) => {
     const code = generateOtp();
     const now = new Date();

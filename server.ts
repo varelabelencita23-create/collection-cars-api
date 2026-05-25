@@ -94,7 +94,6 @@ const start = async () => {
     console.log("");
   });
 
-  // Verifica conectividad SMTP en background — no bloquea el arranque
   verifyEmailTransport();
 };
 

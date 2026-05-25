@@ -87,7 +87,6 @@ const start = async () => {
         ROUTES.forEach((r) => console.log(" ", r));
         console.log("");
     });
-    // Verifica conectividad SMTP en background — no bloquea el arranque
     (0, email_1.verifyEmailTransport)();
 };
 start().catch(console.error);

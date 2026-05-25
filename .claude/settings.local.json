@@ -61,7 +61,8 @@
       "Bash(Select-Object -First 20)",
       "Bash(node -e \"try { require\\('react-native-mmkv'\\); console.log\\('MMKV AUN EXISTE'\\); } catch\\(e\\) { console.log\\('MMKV eliminado OK:', e.message.split\\('\\\\n'\\)[0]\\); }\")",
       "Bash(node -e \"try { require\\('react-native-nitro-modules'\\); console.log\\('NITRO AUN EXISTE'\\); } catch\\(e\\) { console.log\\('NitroModules eliminado OK:', e.message.split\\('\\\\n'\\)[0]\\); }\")",
-      "Bash(node -e \"require\\('@react-native-async-storage/async-storage'\\); console.log\\('AsyncStorage OK'\\)\")"
+      "Bash(node -e \"require\\('@react-native-async-storage/async-storage'\\); console.log\\('AsyncStorage OK'\\)\")",
+      "Bash(npm uninstall *)"
     ]
   }
 }
