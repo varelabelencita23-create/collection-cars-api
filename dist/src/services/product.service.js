@@ -183,17 +183,23 @@ exports.getProducts = getProducts;
 /**
  * Returns up to 6 active products similar to the given product.
  * Similarity criteria: same brand (required) + same category (when present),
- * excluding the product itself.
+ * excluding the product itself. Only includes products from active, non-paused vendors.
  * @throws If the reference product is not found or inactive
  */
 const getSimilarProducts = async (id) => {
     const product = await Product_model_1.default.findById(id);
     if (!product || !product.isActive)
         throw new Error("Product not found");
+    const activeSellerIds = await User_model_1.default.find({
+        role: { $in: User_model_1.VENDOR_ROLES },
+        isActive: true,
+        sellerStatus: { $ne: "paused" },
+    }).distinct("_id");
     const query = {
         _id: { $ne: product._id },
         brand: product.brand,
         isActive: true,
+        seller: { $in: activeSellerIds },
     };
     if (product.category)
         query.category = product.category;
@@ -215,15 +221,25 @@ const getMyProducts = async (userId) => {
 exports.getMyProducts = getMyProducts;
 /**
  * Returns a single active product with populated brand and seller fields.
- * @throws If the product is not found or is inactive
+ * Also verifies the seller is active and not paused — prevents returning
+ * products from deleted or suspended vendors when fetched directly by ID.
+ * @throws If the product is not found, inactive, or its seller is unavailable
  */
 const getProductById = async (id) => {
-    const product = await Product_model_1.default.findById(id)
+    const raw = await Product_model_1.default.findOne({ _id: id, isActive: true }).select("seller");
+    if (!raw)
+        throw new Error("Product not found");
+    const sellerOk = await User_model_1.default.exists({
+        _id: raw.seller,
+        role: { $in: User_model_1.VENDOR_ROLES },
+        isActive: true,
+        sellerStatus: { $ne: "paused" },
+    });
+    if (!sellerOk)
+        throw new Error("Product not found");
+    return Product_model_1.default.findById(id)
         .populate("brand", "name iconUrl")
         .populate("seller", "name storeInfo phone");
-    if (!product || !product.isActive)
-        throw new Error("Product not found");
-    return product;
 };
 exports.getProductById = getProductById;
 /**
@@ -304,6 +320,8 @@ const deleteProduct = async (id, userId, userRole) => {
     product.isActive = false;
     product.pausedBySystem = false; // Explicit delete — must not be resurrected on seller reactivation
     await product.save();
+    // Remove from all favorites arrays — avoids accumulating dead references
+    await User_model_1.default.updateMany({ favorites: product._id }, { $pull: { favorites: product._id } });
     return product;
 };
 exports.deleteProduct = deleteProduct;

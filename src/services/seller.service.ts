@@ -157,15 +157,27 @@ export const reactivateSeller = async (requestId: string) => {
 
 /**
  * Soft-deletes a seller: sets user isActive to false and hides all their products.
+ * Also removes deleted products from all users' favorites to avoid dead references.
  * @throws If the request is not found
  */
 export const deleteSeller = async (requestId: string) => {
   const request = await SellerRequest.findById(requestId);
   if (!request) throw new Error("Request not found");
 
+  // Collect product IDs before deactivating for favorites cleanup
+  const productIds = await Product.find({ seller: request.user }).distinct("_id");
+
   await User.findByIdAndUpdate(request.user, { isActive: false });
   // Permanent deletion — clear pausedBySystem so products stay hidden regardless
   await Product.updateMany({ seller: request.user }, { isActive: false, pausedBySystem: false });
+
+  // Remove all deleted products from favorites arrays (cleanup dead references)
+  if (productIds.length > 0) {
+    await User.updateMany(
+      { favorites: { $in: productIds } },
+      { $pull: { favorites: { $in: productIds } } }
+    );
+  }
 
   return { isActive: false };
 };

@@ -156,17 +156,24 @@ export const getProducts = async (filters: {
 /**
  * Returns up to 6 active products similar to the given product.
  * Similarity criteria: same brand (required) + same category (when present),
- * excluding the product itself.
+ * excluding the product itself. Only includes products from active, non-paused vendors.
  * @throws If the reference product is not found or inactive
  */
 export const getSimilarProducts = async (id: string) => {
   const product = await Product.findById(id);
   if (!product || !product.isActive) throw new Error("Product not found");
 
+  const activeSellerIds = await User.find({
+    role: { $in: VENDOR_ROLES },
+    isActive: true,
+    sellerStatus: { $ne: "paused" },
+  }).distinct("_id");
+
   const query: Record<string, unknown> = {
     _id: { $ne: product._id },
     brand: product.brand,
     isActive: true,
+    seller: { $in: activeSellerIds },
   };
   if (product.category) query.category = product.category;
 
@@ -188,14 +195,25 @@ export const getMyProducts = async (userId: string) => {
 
 /**
  * Returns a single active product with populated brand and seller fields.
- * @throws If the product is not found or is inactive
+ * Also verifies the seller is active and not paused — prevents returning
+ * products from deleted or suspended vendors when fetched directly by ID.
+ * @throws If the product is not found, inactive, or its seller is unavailable
  */
 export const getProductById = async (id: string) => {
-  const product = await Product.findById(id)
+  const raw = await Product.findOne({ _id: id, isActive: true }).select("seller");
+  if (!raw) throw new Error("Product not found");
+
+  const sellerOk = await User.exists({
+    _id: raw.seller,
+    role: { $in: VENDOR_ROLES },
+    isActive: true,
+    sellerStatus: { $ne: "paused" },
+  });
+  if (!sellerOk) throw new Error("Product not found");
+
+  return Product.findById(id)
     .populate("brand", "name iconUrl")
     .populate("seller", "name storeInfo phone");
-  if (!product || !product.isActive) throw new Error("Product not found");
-  return product;
 };
 
 /**
@@ -316,5 +334,12 @@ export const deleteProduct = async (
   product.isActive = false;
   product.pausedBySystem = false; // Explicit delete — must not be resurrected on seller reactivation
   await product.save();
+
+  // Remove from all favorites arrays — avoids accumulating dead references
+  await User.updateMany(
+    { favorites: product._id },
+    { $pull: { favorites: product._id } }
+  );
+
   return product;
 };

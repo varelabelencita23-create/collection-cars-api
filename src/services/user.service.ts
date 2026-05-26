@@ -1,4 +1,5 @@
 import User from "../models/User.model";
+import Product from "../models/Product.model";
 import { uploadToCloudinary, deleteFromCloudinary } from "../config/cloudinary";
 import { sanitizeUser } from "./auth.service";
 
@@ -65,6 +66,7 @@ export const reactivateSeller = async (id: string) => {
 /**
  * Soft-deletes a user: sets isActive to false and, if a seller, sets sellerStatus to "paused"
  * so their store and products are hidden immediately.
+ * Cascades to products for vendor accounts so products can't be fetched directly by ID.
  * @throws If the user is not found
  */
 export const deleteUser = async (id: string) => {
@@ -76,6 +78,15 @@ export const deleteUser = async (id: string) => {
 
   const updated = await User.findByIdAndUpdate(id, update, { new: true }).select("-password");
   if (!updated) throw new Error("User not found");
+
+  // Cascade: soft-delete all products owned by this vendor so they can't be fetched individually
+  if (user.role === "seller" || user.role === "admin") {
+    await Product.updateMany(
+      { seller: id, isActive: true },
+      { isActive: false, pausedBySystem: false }
+    );
+  }
+
   return updated;
 };
 

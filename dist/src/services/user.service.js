@@ -5,6 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.updateProfile = exports.degradeSeller = exports.deleteUser = exports.reactivateSeller = exports.pauseSeller = exports.toggleSuspend = exports.getSellers = void 0;
 const User_model_1 = __importDefault(require("../models/User.model"));
+const Product_model_1 = __importDefault(require("../models/Product.model"));
 const cloudinary_1 = require("../config/cloudinary");
 const auth_service_1 = require("./auth.service");
 const getSellers = async () => {
@@ -61,6 +62,7 @@ exports.reactivateSeller = reactivateSeller;
 /**
  * Soft-deletes a user: sets isActive to false and, if a seller, sets sellerStatus to "paused"
  * so their store and products are hidden immediately.
+ * Cascades to products for vendor accounts so products can't be fetched directly by ID.
  * @throws If the user is not found
  */
 const deleteUser = async (id) => {
@@ -73,6 +75,10 @@ const deleteUser = async (id) => {
     const updated = await User_model_1.default.findByIdAndUpdate(id, update, { new: true }).select("-password");
     if (!updated)
         throw new Error("User not found");
+    // Cascade: soft-delete all products owned by this vendor so they can't be fetched individually
+    if (user.role === "seller" || user.role === "admin") {
+        await Product_model_1.default.updateMany({ seller: id, isActive: true }, { isActive: false, pausedBySystem: false });
+    }
     return updated;
 };
 exports.deleteUser = deleteUser;
