@@ -40,6 +40,20 @@ const getEffectiveRole = (email: string, role: string): string => {
   return adminEmails.includes(email.toLowerCase()) ? "admin" : role;
 };
 
+/**
+ * Syncs the effective role to MongoDB if it differs from the stored role.
+ * Keeps the database consistent with the ADMIN_EMAILS override so queries
+ * like `role: { $in: ["seller","admin"] }` work correctly.
+ */
+const syncRoleToDb = async (user: IUser): Promise<IUser> => {
+  const effective = getEffectiveRole(user.email, user.role) as IUser["role"];
+  if (effective !== user.role) {
+    await User.findByIdAndUpdate(user._id, { role: effective });
+    user.role = effective;
+  }
+  return user;
+};
+
 /** Signs a short-lived JWT (15 min). */
 const generateAccessToken = (user: IUser): string => {
   const secret = process.env.JWT_SECRET;
@@ -164,6 +178,8 @@ export const verifyEmail = async (email: string, code: string) => {
   const verifiedUser = await User.findById(user._id);
   if (!verifiedUser) throw new Error("Usuario no encontrado.");
 
+  await syncRoleToDb(verifiedUser);
+
   const [token, refreshToken] = await Promise.all([
     generateAccessToken(verifiedUser),
     generateRefreshToken(verifiedUser._id.toString()),
@@ -221,6 +237,8 @@ export const login = async (email: string, password: string) => {
   const valid = await bcrypt.compare(password, user.password);
   if (!valid) throw new Error("Credenciales incorrectas.");
 
+  await syncRoleToDb(user);
+
   const [token, refreshToken] = await Promise.all([
     generateAccessToken(user),
     generateRefreshToken(user._id.toString()),
@@ -274,6 +292,8 @@ export const googleAuth = async (idToken: string) => {
 
   if (!user.isActive) throw new Error("Cuenta desactivada. Contactá al administrador.");
 
+  await syncRoleToDb(user);
+
   const [token, refreshToken] = await Promise.all([
     generateAccessToken(user),
     generateRefreshToken(user._id.toString()),
@@ -308,6 +328,7 @@ export const refreshSession = async (refreshToken: string) => {
   }
 
   await stored.deleteOne();
+  await syncRoleToDb(user);
 
   const [newAccessToken, newRefreshToken] = await Promise.all([
     generateAccessToken(user),
