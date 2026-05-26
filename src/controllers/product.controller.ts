@@ -81,10 +81,10 @@ export const getProductById = async (req: Request, res: Response): Promise<void>
 export const createProduct = async (req: Request, res: Response): Promise<void> => {
   try {
     const { title, model, description, category, condition, price, stock, brand } = req.body;
-    if (!title || !model || !price || !brand) {
+    if (!model || !price || !brand) {
       res.status(400).json({
         success: false,
-        message: "title, model, price and brand are required",
+        message: "model, price and brand are required",
       });
       return;
     }

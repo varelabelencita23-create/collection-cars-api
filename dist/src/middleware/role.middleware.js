@@ -34,37 +34,20 @@ exports.roleMiddleware = roleMiddleware;
  */
 const sellerOrAdminMiddleware = async (req, res, next) => {
     try {
-        console.log("[sellerOrAdminMiddleware] req.user:", req.user);
         if (!req.user) {
-            console.log("[sellerOrAdminMiddleware] BLOCKED → no req.user");
             return res.status(401).json({ success: false, message: "Unauthorized" });
         }
-        console.log("[sellerOrAdminMiddleware] req.user.role:", req.user.role);
-        console.log("[sellerOrAdminMiddleware] req.user.id:", req.user.id);
-        if (req.user.role === "admin") {
-            console.log("[sellerOrAdminMiddleware] JWT role=admin → pass");
+        if (req.user.role === "admin")
             return next();
-        }
         const user = await User_model_1.default.findById(req.user.id).select("role sellerStatus isActive");
-        console.log("[sellerOrAdminMiddleware] DB user found:", !!user);
-        if (user) {
-            console.log("[sellerOrAdminMiddleware] DB role:", user.role);
-            console.log("[sellerOrAdminMiddleware] DB sellerStatus:", user.sellerStatus);
-            console.log("[sellerOrAdminMiddleware] DB isActive:", user.isActive);
-        }
         if (!user) {
-            console.log("[sellerOrAdminMiddleware] BLOCKED → user not found in DB");
             return res.status(401).json({ success: false, message: "Unauthorized" });
         }
-        if (user.role === "admin") {
-            console.log("[sellerOrAdminMiddleware] DB role=admin → pass");
+        if (user.role === "admin")
             return next();
-        }
         if (user.role === "seller" && user.sellerStatus === "approved" && user.isActive) {
-            console.log("[sellerOrAdminMiddleware] DB role=seller+approved+active → pass");
             return next();
         }
-        console.log("[sellerOrAdminMiddleware] BLOCKED → conditions not met:", { role: user.role, sellerStatus: user.sellerStatus, isActive: user.isActive });
         return res.status(403).json({ success: false, message: "Forbidden" });
     }
     catch (error) {
