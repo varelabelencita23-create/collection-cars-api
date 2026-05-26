@@ -171,7 +171,7 @@ export const getSimilarProducts = async (id: string) => {
 
   return Product.find(query)
     .populate("brand", "name iconUrl")
-    .populate("seller", "name storeInfo")
+    .populate("seller", "name storeInfo phone")
     .limit(6)
     .sort({ createdAt: -1 });
 };
@@ -192,7 +192,7 @@ export const getMyProducts = async (userId: string) => {
 export const getProductById = async (id: string) => {
   const product = await Product.findById(id)
     .populate("brand", "name iconUrl")
-    .populate("seller", "name storeInfo");
+    .populate("seller", "name storeInfo phone");
   if (!product || !product.isActive) throw new Error("Product not found");
   return product;
 };
