@@ -211,10 +211,16 @@ const getSimilarProducts = async (id) => {
 };
 exports.getSimilarProducts = getSimilarProducts;
 /**
- * Returns all products (active and inactive) belonging to the authenticated user.
+ * Returns all non-deleted products belonging to the authenticated user.
+ * Includes system-paused products (isActive=false, pausedBySystem=true) so sellers
+ * can see which products are temporarily hidden by admin action.
+ * Excludes explicitly deleted products (isActive=false, pausedBySystem=false).
  */
 const getMyProducts = async (userId) => {
-    return Product_model_1.default.find({ seller: userId })
+    return Product_model_1.default.find({
+        seller: userId,
+        $or: [{ isActive: true }, { pausedBySystem: true }],
+    })
         .populate("brand", "name iconUrl")
         .sort({ createdAt: -1 });
 };

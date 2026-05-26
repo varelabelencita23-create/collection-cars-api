@@ -185,10 +185,16 @@ export const getSimilarProducts = async (id: string) => {
 };
 
 /**
- * Returns all products (active and inactive) belonging to the authenticated user.
+ * Returns all non-deleted products belonging to the authenticated user.
+ * Includes system-paused products (isActive=false, pausedBySystem=true) so sellers
+ * can see which products are temporarily hidden by admin action.
+ * Excludes explicitly deleted products (isActive=false, pausedBySystem=false).
  */
 export const getMyProducts = async (userId: string) => {
-  return Product.find({ seller: userId })
+  return Product.find({
+    seller: userId,
+    $or: [{ isActive: true }, { pausedBySystem: true }],
+  })
     .populate("brand", "name iconUrl")
     .sort({ createdAt: -1 });
 };
