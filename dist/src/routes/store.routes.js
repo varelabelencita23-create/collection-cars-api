@@ -90,7 +90,7 @@ router.get("/", storeController.getAllStores);
  *       404:
  *         description: Store not found
  */
-router.get("/me", auth_middleware_1.authMiddleware, (0, role_middleware_1.roleMiddleware)("seller"), storeController.getMyStore);
+router.get("/me", auth_middleware_1.authMiddleware, (0, role_middleware_1.roleMiddleware)("seller", "admin"), storeController.getMyStore);
 /**
  * @openapi
  * /api/stores/me:
@@ -141,7 +141,7 @@ router.get("/me", auth_middleware_1.authMiddleware, (0, role_middleware_1.roleMi
  *       403:
  *         description: Forbidden – seller role required
  */
-router.put("/me", auth_middleware_1.authMiddleware, (0, role_middleware_1.roleMiddleware)("seller"), upload_middleware_1.uploadSingle.single("banner"), storeController.updateMyStore);
+router.put("/me", auth_middleware_1.authMiddleware, (0, role_middleware_1.roleMiddleware)("seller", "admin"), upload_middleware_1.uploadSingle.single("banner"), storeController.updateMyStore);
 /**
  * @openapi
  * /api/stores/{id}:

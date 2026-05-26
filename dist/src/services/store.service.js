@@ -9,7 +9,7 @@ const Product_model_1 = __importDefault(require("../models/Product.model"));
 const cloudinary_1 = require("../config/cloudinary");
 /** Returns all active, non-paused sellers with public store fields + computed hasActivePromo. */
 const getAllStores = async () => {
-    const stores = await User_model_1.default.find({ role: "seller", isActive: true, sellerStatus: { $ne: "paused" } })
+    const stores = await User_model_1.default.find({ role: { $in: ["seller", "admin"] }, isActive: true, sellerStatus: { $ne: "paused" } })
         .select("_id name avatar storeInfo createdAt")
         .lean();
     return stores.map(s => ({
@@ -27,7 +27,7 @@ exports.getAllStores = getAllStores;
 const getStoreById = async (storeId) => {
     const store = await User_model_1.default.findOne({
         _id: storeId,
-        role: "seller",
+        role: { $in: ["seller", "admin"] },
         isActive: true,
         sellerStatus: { $ne: "paused" },
     }).select("_id name phone avatar storeInfo averageRating totalReviews createdAt");

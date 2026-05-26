@@ -42,9 +42,10 @@ const getProducts = async (filters) => {
         query.model = model;
     if (category)
         query.category = category;
-    // Only show products from sellers that are active and not paused
+    // Only show products from active, non-paused sellers and admins.
+    // Admins share the product feed with sellers; their sellerStatus defaults to "none" (not paused).
     const sellerFilter = {
-        role: "seller",
+        role: { $in: ["seller", "admin"] },
         isActive: true,
         sellerStatus: { $ne: "paused" },
     };

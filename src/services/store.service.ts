@@ -4,7 +4,7 @@ import { uploadToCloudinary, deleteFromCloudinary } from "../config/cloudinary";
 
 /** Returns all active, non-paused sellers with public store fields + computed hasActivePromo. */
 export const getAllStores = async () => {
-  const stores = await User.find({ role: "seller", isActive: true, sellerStatus: { $ne: "paused" } })
+  const stores = await User.find({ role: { $in: ["seller", "admin"] }, isActive: true, sellerStatus: { $ne: "paused" } })
     .select("_id name avatar storeInfo createdAt")
     .lean();
   return stores.map(s => ({
@@ -22,7 +22,7 @@ export const getAllStores = async () => {
 export const getStoreById = async (storeId: string) => {
   const store = await User.findOne({
     _id: storeId,
-    role: "seller",
+    role: { $in: ["seller", "admin"] },
     isActive: true,
     sellerStatus: { $ne: "paused" },
   }).select("_id name phone avatar storeInfo averageRating totalReviews createdAt");

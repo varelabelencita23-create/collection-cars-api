@@ -58,7 +58,7 @@ router.get("/", storeController.getAllStores);
  *       404:
  *         description: Store not found
  */
-router.get("/me", authMiddleware, roleMiddleware("seller"), storeController.getMyStore);
+router.get("/me", authMiddleware, roleMiddleware("seller", "admin"), storeController.getMyStore);
 
 /**
  * @openapi
@@ -113,7 +113,7 @@ router.get("/me", authMiddleware, roleMiddleware("seller"), storeController.getM
 router.put(
   "/me",
   authMiddleware,
-  roleMiddleware("seller"),
+  roleMiddleware("seller", "admin"),
   uploadSingle.single("banner"),
   storeController.updateMyStore
 );
