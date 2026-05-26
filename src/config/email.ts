@@ -2,9 +2,11 @@ import { Resend } from "resend";
 
 // ─── Configuration check ───────────────────────────────────────────────────────
 
-/** Returns true only when RESEND_API_KEY is present. */
-export const isEmailConfigured = (): boolean =>
-  Boolean(process.env.RESEND_API_KEY);
+/** Returns true only when RESEND_API_KEY is present and is not the placeholder value. */
+export const isEmailConfigured = (): boolean => {
+  const key = process.env.RESEND_API_KEY;
+  return !!key && key !== "re_TU_API_KEY_AQUI" && key.length > 20;
+};
 
 // TEMP DEV MODE - EMAIL BYPASS
 /**

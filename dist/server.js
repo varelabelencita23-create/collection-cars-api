@@ -72,10 +72,17 @@ const start = async () => {
     await (0, db_1.connectDB)();
     (0, cloudinary_1.connectCloudinary)();
     // Migrate: grant isVerified = true to all users created before email verification was introduced.
-    // New users will have isVerified = false by default and must go through the OTP flow.
     const migrated = await User_model_1.default.updateMany({ isVerified: { $exists: false } }, { $set: { isVerified: true } });
     if (migrated.modifiedCount > 0) {
         console.log(`[migration] ✅ ${migrated.modifiedCount} usuarios existentes marcados como verificados.`);
+    }
+    // In dev mode (EMAIL_VERIFICATION_REQUIRED=false): unblock any users stuck with isVerified=false
+    // so they can login immediately without needing the OTP flow.
+    if (process.env.EMAIL_VERIFICATION_REQUIRED === "false") {
+        const deblocked = await User_model_1.default.updateMany({ isVerified: false }, { $set: { isVerified: true } });
+        if (deblocked.modifiedCount > 0) {
+            console.log(`[DEV] ✅ ${deblocked.modifiedCount} usuarios con isVerified=false desbloqueados para login.`);
+        }
     }
     await (0, brands_seed_1.seedBrands)();
     await (0, brands_seed_1.ensureOthersBrand)();

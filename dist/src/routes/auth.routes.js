@@ -41,27 +41,29 @@ const express_rate_limit_1 = __importDefault(require("express-rate-limit"));
 const authController = __importStar(require("../controllers/auth.controller"));
 const auth_middleware_1 = require("../middleware/auth.middleware");
 const router = (0, express_1.Router)();
+const isDev = process.env.NODE_ENV !== "production";
 // ─── Rate limiters ─────────────────────────────────────────────────────────────
-/** Strict limiter for login and OTP verification — 5 attempts per 15 min. */
+// In dev mode limits are very high so testing is never blocked.
+/** Strict limiter for login and OTP verification. */
 const strictLimiter = (0, express_rate_limit_1.default)({
     windowMs: 15 * 60 * 1000,
-    max: 5,
+    max: isDev ? 500 : 5,
     standardHeaders: true,
     legacyHeaders: false,
     message: { success: false, message: "Demasiados intentos. Esperá 15 minutos e intentá de nuevo." },
 });
-/** Loose limiter for registration — 5 per hour. */
+/** Limiter for registration. */
 const registerLimiter = (0, express_rate_limit_1.default)({
     windowMs: 60 * 60 * 1000,
-    max: 5,
+    max: isDev ? 500 : 5,
     standardHeaders: true,
     legacyHeaders: false,
     message: { success: false, message: "Demasiados intentos de registro. Esperá 1 hora." },
 });
-/** Resend limiter — 3 sends per hour (email-verification resend + forgot-password). */
+/** Resend limiter for email codes. */
 const resendLimiter = (0, express_rate_limit_1.default)({
     windowMs: 60 * 60 * 1000,
-    max: 3,
+    max: isDev ? 500 : 3,
     standardHeaders: true,
     legacyHeaders: false,
     message: { success: false, message: "Demasiados envíos de código. Esperá 1 hora." },

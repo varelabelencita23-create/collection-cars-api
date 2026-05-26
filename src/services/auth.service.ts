@@ -59,11 +59,9 @@ const syncRoleToDb = async (user: IUser): Promise<IUser> => {
 const generateAccessToken = (user: IUser): string => {
   const secret = process.env.JWT_SECRET;
   if (!secret) throw new Error("JWT_SECRET is not defined");
-  return jwt.sign(
-    { id: user._id, role: getEffectiveRole(user.email, user.role) },
-    secret,
-    { expiresIn: "15m" }
-  );
+  const role = getEffectiveRole(user.email, user.role);
+  console.log(`[AUTH token] generated → userId=${user._id}, role=${role}`);
+  return jwt.sign({ id: user._id, role }, secret, { expiresIn: "15m" });
 };
 
 /** Generates a secure random refresh token, stores its hash, returns the raw token. */
@@ -118,12 +116,13 @@ export const register = async (
   | { token: string; refreshToken: string; user: ReturnType<typeof sanitizeUser> }
 > => {
   const verificationRequired = isEmailVerificationRequired();
+  const normalizedEmail = email.toLowerCase().trim();
+  console.log(`[AUTH register] attempt → email=${normalizedEmail}, verificationRequired=${verificationRequired}`);
 
   if (verificationRequired && !isEmailConfigured()) {
     throw new Error("El servicio de email no está disponible. Contactá al administrador.");
   }
 
-  const normalizedEmail = email.toLowerCase().trim();
   const existing = await User.findOne({ email: normalizedEmail });
 
   if (existing) {
@@ -162,6 +161,7 @@ export const register = async (
       generateAccessToken(user),
       generateRefreshToken(user._id.toString()),
     ]);
+    console.log(`[AUTH register] SUCCESS → email=${normalizedEmail}, role=${getEffectiveRole(user.email, user.role)}, isVerified=true`);
     return { token, refreshToken, user: sanitizeUser(user) };
   }
 
@@ -174,7 +174,7 @@ export const register = async (
   });
 
   await _sendVerificationOtp(user);
-
+  console.log(`[AUTH register] pending verification → email=${normalizedEmail}`);
   return { message: "Te enviamos un código de verificación a tu correo." };
 };
 
@@ -272,16 +272,29 @@ export const resendCode = async (email: string): Promise<{ message: string }> =>
  * @throws If credentials are invalid, the account is unverified, or deactivated
  */
 export const login = async (email: string, password: string) => {
-  const user = await User.findOne({ email: email.toLowerCase().trim() }).select("+password");
-  // Generic error — never reveal whether the email exists
-  if (!user || !user.password) throw new Error("Credenciales incorrectas.");
-  if (!user.isActive) throw new Error("Cuenta desactivada. Contactá al administrador.");
+  const normalizedEmail = email.toLowerCase().trim();
+  console.log(`[AUTH login] attempt → email=${normalizedEmail}`);
+
+  const user = await User.findOne({ email: normalizedEmail }).select("+password");
+
+  if (!user || !user.password) {
+    console.log(`[AUTH login] FAIL → user not found or no password: email=${normalizedEmail}`);
+    throw new Error("Credenciales incorrectas.");
+  }
+  if (!user.isActive) {
+    console.log(`[AUTH login] FAIL → account disabled: email=${normalizedEmail}`);
+    throw new Error("Cuenta desactivada. Contactá al administrador.");
+  }
   if (!user.isVerified) {
+    console.log(`[AUTH login] FAIL → isVerified=false: email=${normalizedEmail}`);
     throw new Error("Verificá tu email antes de iniciar sesión. Revisá tu correo o solicitá un nuevo código.");
   }
 
   const valid = await bcrypt.compare(password, user.password);
-  if (!valid) throw new Error("Credenciales incorrectas.");
+  if (!valid) {
+    console.log(`[AUTH login] FAIL → wrong password: email=${normalizedEmail}`);
+    throw new Error("Credenciales incorrectas.");
+  }
 
   await syncRoleToDb(user);
 
@@ -290,6 +303,7 @@ export const login = async (email: string, password: string) => {
     generateRefreshToken(user._id.toString()),
   ]);
 
+  console.log(`[AUTH login] SUCCESS → email=${normalizedEmail}, role=${getEffectiveRole(user.email, user.role)}, userId=${user._id}`);
   return { token, refreshToken, user: sanitizeUser(user) };
 };
 

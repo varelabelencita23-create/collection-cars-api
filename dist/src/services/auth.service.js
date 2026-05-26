@@ -50,7 +50,9 @@ const generateAccessToken = (user) => {
     const secret = process.env.JWT_SECRET;
     if (!secret)
         throw new Error("JWT_SECRET is not defined");
-    return jsonwebtoken_1.default.sign({ id: user._id, role: getEffectiveRole(user.email, user.role) }, secret, { expiresIn: "15m" });
+    const role = getEffectiveRole(user.email, user.role);
+    console.log(`[AUTH token] generated → userId=${user._id}, role=${role}`);
+    return jsonwebtoken_1.default.sign({ id: user._id, role }, secret, { expiresIn: "15m" });
 };
 /** Generates a secure random refresh token, stores its hash, returns the raw token. */
 const generateRefreshToken = async (userId) => {
@@ -78,18 +80,41 @@ const sanitizeUser = (user) => ({
 });
 exports.sanitizeUser = sanitizeUser;
 // ─── Register ─────────────────────────────────────────────────────────────────
+// TEMP DEV MODE - EMAIL BYPASS
 /**
- * Creates a new user account, sends an email-verification OTP, and returns a
- * confirmation message. NO JWT is issued until the email is verified.
- * @throws If the email is already registered or email service is unavailable
+ * Creates a new user account.
+ *
+ * Production (EMAIL_VERIFICATION_REQUIRED=true or unset):
+ *   Sends an OTP, marks isVerified=false, returns { message }. JWT issued only
+ *   after the user calls /verify-email.
+ *
+ * Dev bypass (EMAIL_VERIFICATION_REQUIRED=false):
+ *   Skips OTP entirely, marks isVerified=true, returns JWT immediately so the
+ *   app can proceed without an email inbox. All other validation still applies.
+ *
+ * @throws If the email is already registered or (in production) the email service is unavailable
  */
 const register = async (name, email, password, phone) => {
-    if (!(0, email_1.isEmailConfigured)()) {
+    const verificationRequired = (0, email_1.isEmailVerificationRequired)();
+    const normalizedEmail = email.toLowerCase().trim();
+    console.log(`[AUTH register] attempt → email=${normalizedEmail}, verificationRequired=${verificationRequired}`);
+    if (verificationRequired && !(0, email_1.isEmailConfigured)()) {
         throw new Error("El servicio de email no está disponible. Contactá al administrador.");
     }
-    const existing = await User_model_1.default.findOne({ email: email.toLowerCase().trim() });
+    const existing = await User_model_1.default.findOne({ email: normalizedEmail });
     if (existing) {
         if (!existing.isVerified) {
+            if (!verificationRequired) {
+                // TEMP DEV MODE - EMAIL BYPASS: upgrade pending account without OTP
+                await User_model_1.default.findByIdAndUpdate(existing._id, { isVerified: true });
+                const user = (await User_model_1.default.findById(existing._id));
+                await syncRoleToDb(user);
+                const [token, refreshToken] = await Promise.all([
+                    generateAccessToken(user),
+                    generateRefreshToken(user._id.toString()),
+                ]);
+                return { token, refreshToken, user: (0, exports.sanitizeUser)(user) };
+            }
             // Treat as a resend — update the code and send again
             await _sendVerificationOtp(existing);
             return { message: "Ya tenés una cuenta pendiente de verificación. Te reenviamos el código." };
@@ -97,14 +122,32 @@ const register = async (name, email, password, phone) => {
         throw new Error("Este email ya está registrado.");
     }
     const hashedPassword = await bcryptjs_1.default.hash(password, BCRYPT_ROUNDS);
+    if (!verificationRequired) {
+        // TEMP DEV MODE - EMAIL BYPASS: create verified account directly, return JWT
+        const user = await User_model_1.default.create({
+            name,
+            email: normalizedEmail,
+            password: hashedPassword,
+            phone,
+            isVerified: true,
+        });
+        await syncRoleToDb(user);
+        const [token, refreshToken] = await Promise.all([
+            generateAccessToken(user),
+            generateRefreshToken(user._id.toString()),
+        ]);
+        console.log(`[AUTH register] SUCCESS → email=${normalizedEmail}, role=${getEffectiveRole(user.email, user.role)}, isVerified=true`);
+        return { token, refreshToken, user: (0, exports.sanitizeUser)(user) };
+    }
     const user = await User_model_1.default.create({
         name,
-        email: email.toLowerCase().trim(),
+        email: normalizedEmail,
         password: hashedPassword,
         phone,
         isVerified: false,
     });
     await _sendVerificationOtp(user);
+    console.log(`[AUTH register] pending verification → email=${normalizedEmail}`);
     return { message: "Te enviamos un código de verificación a tu correo." };
 };
 exports.register = register;
@@ -191,23 +234,32 @@ exports.resendCode = resendCode;
  * @throws If credentials are invalid, the account is unverified, or deactivated
  */
 const login = async (email, password) => {
-    const user = await User_model_1.default.findOne({ email: email.toLowerCase().trim() }).select("+password");
-    // Generic error — never reveal whether the email exists
-    if (!user || !user.password)
+    const normalizedEmail = email.toLowerCase().trim();
+    console.log(`[AUTH login] attempt → email=${normalizedEmail}`);
+    const user = await User_model_1.default.findOne({ email: normalizedEmail }).select("+password");
+    if (!user || !user.password) {
+        console.log(`[AUTH login] FAIL → user not found or no password: email=${normalizedEmail}`);
         throw new Error("Credenciales incorrectas.");
-    if (!user.isActive)
+    }
+    if (!user.isActive) {
+        console.log(`[AUTH login] FAIL → account disabled: email=${normalizedEmail}`);
         throw new Error("Cuenta desactivada. Contactá al administrador.");
+    }
     if (!user.isVerified) {
+        console.log(`[AUTH login] FAIL → isVerified=false: email=${normalizedEmail}`);
         throw new Error("Verificá tu email antes de iniciar sesión. Revisá tu correo o solicitá un nuevo código.");
     }
     const valid = await bcryptjs_1.default.compare(password, user.password);
-    if (!valid)
+    if (!valid) {
+        console.log(`[AUTH login] FAIL → wrong password: email=${normalizedEmail}`);
         throw new Error("Credenciales incorrectas.");
+    }
     await syncRoleToDb(user);
     const [token, refreshToken] = await Promise.all([
         generateAccessToken(user),
         generateRefreshToken(user._id.toString()),
     ]);
+    console.log(`[AUTH login] SUCCESS → email=${normalizedEmail}, role=${getEffectiveRole(user.email, user.role)}, userId=${user._id}`);
     return { token, refreshToken, user: (0, exports.sanitizeUser)(user) };
 };
 exports.login = login;

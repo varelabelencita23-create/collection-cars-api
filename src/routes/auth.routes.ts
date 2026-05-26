@@ -5,30 +5,33 @@ import { authMiddleware } from "../middleware/auth.middleware";
 
 const router = Router();
 
-// ─── Rate limiters ─────────────────────────────────────────────────────────────
+const isDev = process.env.NODE_ENV !== "production";
 
-/** Strict limiter for login and OTP verification — 5 attempts per 15 min. */
+// ─── Rate limiters ─────────────────────────────────────────────────────────────
+// In dev mode limits are very high so testing is never blocked.
+
+/** Strict limiter for login and OTP verification. */
 const strictLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 5,
+  max: isDev ? 500 : 5,
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, message: "Demasiados intentos. Esperá 15 minutos e intentá de nuevo." },
 });
 
-/** Loose limiter for registration — 5 per hour. */
+/** Limiter for registration. */
 const registerLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  max: 5,
+  max: isDev ? 500 : 5,
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, message: "Demasiados intentos de registro. Esperá 1 hora." },
 });
 
-/** Resend limiter — 3 sends per hour (email-verification resend + forgot-password). */
+/** Resend limiter for email codes. */
 const resendLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  max: 3,
+  max: isDev ? 500 : 3,
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, message: "Demasiados envíos de código. Esperá 1 hora." },

@@ -1,11 +1,22 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.sendPasswordResetEmail = exports.sendVerificationEmail = exports.verifyEmailTransport = exports.checkEmailConfigOnStartup = exports.validateEmailConfig = exports.isEmailConfigured = void 0;
+exports.sendPasswordResetEmail = exports.sendVerificationEmail = exports.verifyEmailTransport = exports.checkEmailConfigOnStartup = exports.validateEmailConfig = exports.isEmailVerificationRequired = exports.isEmailConfigured = void 0;
 const resend_1 = require("resend");
 // ─── Configuration check ───────────────────────────────────────────────────────
-/** Returns true only when RESEND_API_KEY is present. */
-const isEmailConfigured = () => Boolean(process.env.RESEND_API_KEY);
+/** Returns true only when RESEND_API_KEY is present and is not the placeholder value. */
+const isEmailConfigured = () => {
+    const key = process.env.RESEND_API_KEY;
+    return !!key && key !== "re_TU_API_KEY_AQUI" && key.length > 20;
+};
 exports.isEmailConfigured = isEmailConfigured;
+// TEMP DEV MODE - EMAIL BYPASS
+/**
+ * Returns false when EMAIL_VERIFICATION_REQUIRED is explicitly set to "false".
+ * In that case the registration flow skips OTP entirely and marks users as
+ * verified immediately. Set to "true" (or leave unset) for production behavior.
+ */
+const isEmailVerificationRequired = () => process.env.EMAIL_VERIFICATION_REQUIRED !== "false";
+exports.isEmailVerificationRequired = isEmailVerificationRequired;
 /**
  * Throws a user-facing error if the email service is not configured.
  * Call this before any operation that requires sending an email.
