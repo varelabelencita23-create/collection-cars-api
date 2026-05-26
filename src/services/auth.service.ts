@@ -6,6 +6,7 @@ import User, { IUser } from "../models/User.model";
 import RefreshToken from "../models/RefreshToken.model";
 import {
   isEmailConfigured,
+  isEmailVerificationRequired,
   sendPasswordResetEmail,
   sendVerificationEmail,
 } from "../config/email";
@@ -93,24 +94,51 @@ export const sanitizeUser = (user: IUser) => ({
 
 // ─── Register ─────────────────────────────────────────────────────────────────
 
+// TEMP DEV MODE - EMAIL BYPASS
 /**
- * Creates a new user account, sends an email-verification OTP, and returns a
- * confirmation message. NO JWT is issued until the email is verified.
- * @throws If the email is already registered or email service is unavailable
+ * Creates a new user account.
+ *
+ * Production (EMAIL_VERIFICATION_REQUIRED=true or unset):
+ *   Sends an OTP, marks isVerified=false, returns { message }. JWT issued only
+ *   after the user calls /verify-email.
+ *
+ * Dev bypass (EMAIL_VERIFICATION_REQUIRED=false):
+ *   Skips OTP entirely, marks isVerified=true, returns JWT immediately so the
+ *   app can proceed without an email inbox. All other validation still applies.
+ *
+ * @throws If the email is already registered or (in production) the email service is unavailable
  */
 export const register = async (
   name: string,
   email: string,
   password: string,
   phone: string
-): Promise<{ message: string }> => {
-  if (!isEmailConfigured()) {
+): Promise<
+  | { message: string }
+  | { token: string; refreshToken: string; user: ReturnType<typeof sanitizeUser> }
+> => {
+  const verificationRequired = isEmailVerificationRequired();
+
+  if (verificationRequired && !isEmailConfigured()) {
     throw new Error("El servicio de email no está disponible. Contactá al administrador.");
   }
 
-  const existing = await User.findOne({ email: email.toLowerCase().trim() });
+  const normalizedEmail = email.toLowerCase().trim();
+  const existing = await User.findOne({ email: normalizedEmail });
+
   if (existing) {
     if (!existing.isVerified) {
+      if (!verificationRequired) {
+        // TEMP DEV MODE - EMAIL BYPASS: upgrade pending account without OTP
+        await User.findByIdAndUpdate(existing._id, { isVerified: true });
+        const user = (await User.findById(existing._id))!;
+        await syncRoleToDb(user);
+        const [token, refreshToken] = await Promise.all([
+          generateAccessToken(user),
+          generateRefreshToken(user._id.toString()),
+        ]);
+        return { token, refreshToken, user: sanitizeUser(user) };
+      }
       // Treat as a resend — update the code and send again
       await _sendVerificationOtp(existing);
       return { message: "Ya tenés una cuenta pendiente de verificación. Te reenviamos el código." };
@@ -119,9 +147,27 @@ export const register = async (
   }
 
   const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
+
+  if (!verificationRequired) {
+    // TEMP DEV MODE - EMAIL BYPASS: create verified account directly, return JWT
+    const user = await User.create({
+      name,
+      email: normalizedEmail,
+      password: hashedPassword,
+      phone,
+      isVerified: true,
+    });
+    await syncRoleToDb(user);
+    const [token, refreshToken] = await Promise.all([
+      generateAccessToken(user),
+      generateRefreshToken(user._id.toString()),
+    ]);
+    return { token, refreshToken, user: sanitizeUser(user) };
+  }
+
   const user = await User.create({
     name,
-    email: email.toLowerCase().trim(),
+    email: normalizedEmail,
     password: hashedPassword,
     phone,
     isVerified: false,

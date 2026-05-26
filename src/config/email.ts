@@ -6,6 +6,15 @@ import { Resend } from "resend";
 export const isEmailConfigured = (): boolean =>
   Boolean(process.env.RESEND_API_KEY);
 
+// TEMP DEV MODE - EMAIL BYPASS
+/**
+ * Returns false when EMAIL_VERIFICATION_REQUIRED is explicitly set to "false".
+ * In that case the registration flow skips OTP entirely and marks users as
+ * verified immediately. Set to "true" (or leave unset) for production behavior.
+ */
+export const isEmailVerificationRequired = (): boolean =>
+  process.env.EMAIL_VERIFICATION_REQUIRED !== "false";
+
 /**
  * Throws a user-facing error if the email service is not configured.
  * Call this before any operation that requires sending an email.
