@@ -1,6 +1,6 @@
 import { Types } from "mongoose";
 import SellerRating from "../models/SellerRating.model";
-import User from "../models/User.model";
+import User, { VENDOR_ROLES } from "../models/User.model";
 
 /**
  * Submits a rating for a seller and recalculates their average.
@@ -21,9 +21,8 @@ export const createRating = async (
 
   const seller = await User.findOne({
     _id: sellerId,
-    role: "seller",
+    role: { $in: VENDOR_ROLES },
     isActive: true,
-    sellerStatus: "approved",
   });
   if (!seller) throw new Error("Seller not found");
 
@@ -60,7 +59,7 @@ export const createRating = async (
 export const getSellerRating = async (sellerId: string) => {
   const seller = await User.findOne({
     _id: sellerId,
-    role: "seller",
+    role: { $in: VENDOR_ROLES },
     isActive: true,
   }).select("name averageRating totalReviews storeInfo");
 

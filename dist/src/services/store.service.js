@@ -1,15 +1,48 @@
 "use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.deleteStorePromoImage = exports.setStorePromoImage = exports.updateMyStore = exports.getMyStore = exports.getStoreById = exports.getAllStores = void 0;
-const User_model_1 = __importDefault(require("../models/User.model"));
+const User_model_1 = __importStar(require("../models/User.model"));
 const Product_model_1 = __importDefault(require("../models/Product.model"));
 const cloudinary_1 = require("../config/cloudinary");
 /** Returns all active, non-paused sellers with public store fields + computed hasActivePromo. */
 const getAllStores = async () => {
-    const stores = await User_model_1.default.find({ role: { $in: ["seller", "admin"] }, isActive: true, sellerStatus: { $ne: "paused" } })
+    const stores = await User_model_1.default.find({ role: { $in: User_model_1.VENDOR_ROLES }, isActive: true, sellerStatus: { $ne: "paused" } })
         .select("_id name avatar storeInfo createdAt")
         .lean();
     return stores.map(s => ({
@@ -27,7 +60,7 @@ exports.getAllStores = getAllStores;
 const getStoreById = async (storeId) => {
     const store = await User_model_1.default.findOne({
         _id: storeId,
-        role: { $in: ["seller", "admin"] },
+        role: { $in: User_model_1.VENDOR_ROLES },
         isActive: true,
         sellerStatus: { $ne: "paused" },
     }).select("_id name phone avatar storeInfo averageRating totalReviews createdAt");
@@ -92,12 +125,12 @@ const PROMO_LIMIT = 10;
  * @throws "Store not found" | "Maximum 10 stores with promo image already reached"
  */
 const setStorePromoImage = async (storeId, imageFile) => {
-    const store = await User_model_1.default.findOne({ _id: storeId, role: "seller" }).select("storeInfo.promoImage");
+    const store = await User_model_1.default.findOne({ _id: storeId, role: { $in: User_model_1.VENDOR_ROLES } }).select("storeInfo.promoImage");
     if (!store)
         throw new Error("Store not found");
     if (!store.storeInfo?.promoImage) {
         const count = await User_model_1.default.countDocuments({
-            role: "seller",
+            role: { $in: User_model_1.VENDOR_ROLES },
             "storeInfo.promoImage": { $exists: true, $nin: [null, ""] },
         });
         if (count >= PROMO_LIMIT)
@@ -116,7 +149,7 @@ exports.setStorePromoImage = setStorePromoImage;
  * @throws "Store not found" | "No promo image to delete"
  */
 const deleteStorePromoImage = async (storeId) => {
-    const store = await User_model_1.default.findOne({ _id: storeId, role: "seller" }).select("storeInfo.promoImage");
+    const store = await User_model_1.default.findOne({ _id: storeId, role: { $in: User_model_1.VENDOR_ROLES } }).select("storeInfo.promoImage");
     if (!store)
         throw new Error("Store not found");
     if (!store.storeInfo?.promoImage)

@@ -1,7 +1,7 @@
 import { Types } from "mongoose";
 import Product, { ProductCategory } from "../models/Product.model";
 import Brand from "../models/Brand.model";
-import User from "../models/User.model";
+import User, { VENDOR_ROLES } from "../models/User.model";
 import { uploadToCloudinary, deleteFromCloudinary } from "../config/cloudinary";
 import { getOthersBrandId } from "./brand.service";
 
@@ -44,10 +44,10 @@ export const getProducts = async (filters: {
   if (model) query.model = model;
   if (category) query.category = category;
 
-  // Only show products from active, non-paused sellers and admins.
+  // Only show products from active, non-paused vendors (sellers and admins).
   // Admins share the product feed with sellers; their sellerStatus defaults to "none" (not paused).
   const sellerFilter: Record<string, unknown> = {
-    role: { $in: ["seller", "admin"] },
+    role: { $in: VENDOR_ROLES },
     isActive: true,
     sellerStatus: { $ne: "paused" },
   };

@@ -33,7 +33,14 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.VENDOR_ROLES = void 0;
 const mongoose_1 = __importStar(require("mongoose"));
+/**
+ * Roles that act as public vendors — they can own products, have a public store,
+ * and appear in the home feed. Admin inherits all seller capabilities plus extra permissions.
+ * Use this in MongoDB queries instead of hardcoding role: "seller".
+ */
+exports.VENDOR_ROLES = ["seller", "admin"];
 const storeInfoSchema = new mongoose_1.Schema({
     storeName: { type: String, trim: true },
     description: { type: String, trim: true },

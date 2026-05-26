@@ -3,6 +3,13 @@ import mongoose, { Document, Schema, Types } from "mongoose";
 /** The three access levels in the system. Users start as "buyer" by default. */
 export type UserRole = "buyer" | "seller" | "admin";
 
+/**
+ * Roles that act as public vendors — they can own products, have a public store,
+ * and appear in the home feed. Admin inherits all seller capabilities plus extra permissions.
+ * Use this in MongoDB queries instead of hardcoding role: "seller".
+ */
+export const VENDOR_ROLES = ["seller", "admin"] as const;
+
 /** Tracks where a user is in the seller approval flow. Defaults to "none". */
 export type SellerStatus = "none" | "pending" | "approved" | "rejected" | "paused";
 

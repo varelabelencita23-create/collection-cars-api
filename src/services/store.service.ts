@@ -1,10 +1,10 @@
-import User from "../models/User.model";
+import User, { VENDOR_ROLES } from "../models/User.model";
 import Product from "../models/Product.model";
 import { uploadToCloudinary, deleteFromCloudinary } from "../config/cloudinary";
 
 /** Returns all active, non-paused sellers with public store fields + computed hasActivePromo. */
 export const getAllStores = async () => {
-  const stores = await User.find({ role: { $in: ["seller", "admin"] }, isActive: true, sellerStatus: { $ne: "paused" } })
+  const stores = await User.find({ role: { $in: VENDOR_ROLES }, isActive: true, sellerStatus: { $ne: "paused" } })
     .select("_id name avatar storeInfo createdAt")
     .lean();
   return stores.map(s => ({
@@ -22,7 +22,7 @@ export const getAllStores = async () => {
 export const getStoreById = async (storeId: string) => {
   const store = await User.findOne({
     _id: storeId,
-    role: { $in: ["seller", "admin"] },
+    role: { $in: VENDOR_ROLES },
     isActive: true,
     sellerStatus: { $ne: "paused" },
   }).select("_id name phone avatar storeInfo averageRating totalReviews createdAt");
@@ -120,14 +120,14 @@ export const setStorePromoImage = async (
   storeId: string,
   imageFile: Express.Multer.File
 ) => {
-  const store = await User.findOne({ _id: storeId, role: "seller" }).select(
+  const store = await User.findOne({ _id: storeId, role: { $in: VENDOR_ROLES } }).select(
     "storeInfo.promoImage"
   );
   if (!store) throw new Error("Store not found");
 
   if (!store.storeInfo?.promoImage) {
     const count = await User.countDocuments({
-      role: "seller",
+      role: { $in: VENDOR_ROLES },
       "storeInfo.promoImage": { $exists: true, $nin: [null, ""] },
     });
     if (count >= PROMO_LIMIT)
@@ -146,7 +146,7 @@ export const setStorePromoImage = async (
  * @throws "Store not found" | "No promo image to delete"
  */
 export const deleteStorePromoImage = async (storeId: string) => {
-  const store = await User.findOne({ _id: storeId, role: "seller" }).select(
+  const store = await User.findOne({ _id: storeId, role: { $in: VENDOR_ROLES } }).select(
     "storeInfo.promoImage"
   );
   if (!store) throw new Error("Store not found");
