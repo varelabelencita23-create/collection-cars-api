@@ -118,6 +118,10 @@ const userSchema = new mongoose_1.Schema({
     resetPasswordToken: { type: String, select: false },
     resetPasswordExpires: { type: Date, select: false },
     resetOtpAttempts: { type: Number, default: 0 },
+    // ── Login brute-force protection ──────────────────────────────────────────
+    // Both fields are hidden from normal selects to avoid leaking lockout state.
+    failedLoginAttempts: { type: Number, default: 0, select: false },
+    failedLoginLockUntil: { type: Date, default: null, select: false },
 }, { timestamps: true });
 // ─── Indexes ──────────────────────────────────────────────────────────────────
 // Active seller lookup used on every getProducts() call

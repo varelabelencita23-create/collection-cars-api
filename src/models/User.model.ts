@@ -56,6 +56,17 @@ export interface IUser extends Document {
   resetPasswordExpires?: Date;
   /** Counts failed attempts on the current reset code. Voids code after 5. */
   resetOtpAttempts: number;
+  /**
+   * Consecutive failed password attempts since the last successful login.
+   * Resets to 0 on every successful login. Not selected by default.
+   */
+  failedLoginAttempts: number;
+  /**
+   * UTC timestamp until which password-based login is blocked for this account.
+   * Set when failedLoginAttempts reaches the threshold; cleared on success.
+   * Not selected by default.
+   */
+  failedLoginLockUntil?: Date | null;
   /** Weighted average of all received ratings (0–5, 1 decimal). Only meaningful for sellers. */
   averageRating: number;
   /** Total number of ratings received. Only meaningful for sellers. */
@@ -146,6 +157,10 @@ const userSchema = new Schema<IUser>(
     resetPasswordToken: { type: String, select: false },
     resetPasswordExpires: { type: Date, select: false },
     resetOtpAttempts: { type: Number, default: 0 },
+    // ── Login brute-force protection ──────────────────────────────────────────
+    // Both fields are hidden from normal selects to avoid leaking lockout state.
+    failedLoginAttempts: { type: Number, default: 0, select: false },
+    failedLoginLockUntil: { type: Date, default: null, select: false },
   },
   { timestamps: true }
 );

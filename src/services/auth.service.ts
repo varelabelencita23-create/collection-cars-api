@@ -20,6 +20,12 @@ const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const MAX_RESET_OTP_ATTEMPTS = 5;
 const BCRYPT_ROUNDS = 10;
 
+// ── Login brute-force constants ────────────────────────────────────────────────
+/** Consecutive wrong passwords before the account is temporarily locked. */
+const MAX_FAILED_LOGIN_ATTEMPTS = 10;
+/** How long the account stays locked after hitting the threshold (15 minutes). */
+const LOGIN_LOCK_DURATION_MS = 15 * 60 * 1000;
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 /** SHA-256 hash. Raw tokens/codes travel over the wire; only hashes are stored. */
@@ -269,16 +275,25 @@ export const resendCode = async (email: string): Promise<{ message: string }> =>
 
 /**
  * Validates credentials and returns a JWT access token + refresh token.
- * @throws If credentials are invalid, the account is unverified, or deactivated
+ *
+ * Brute-force protection (two independent layers):
+ *  1. IP-level: express-rate-limit in auth.routes.ts (coarse, stops scripted floods)
+ *  2. Account-level: failedLoginAttempts + failedLoginLockUntil stored in the User
+ *     document (fine-grained, IP-rotation-proof, resets on successful login)
+ *
+ * @throws If credentials are invalid, the account is unverified, deactivated, or locked
  */
 export const login = async (email: string, password: string) => {
   const normalizedEmail = email.toLowerCase().trim();
   console.log(`[AUTH login] attempt → email=${normalizedEmail}`);
 
-  const user = await User.findOne({ email: normalizedEmail }).select("+password");
+  // Select lockout fields explicitly — they are hidden from default queries.
+  const user = await User.findOne({ email: normalizedEmail })
+    .select("+password +failedLoginAttempts +failedLoginLockUntil");
 
   if (!user || !user.password) {
     console.log(`[AUTH login] FAIL → user not found or no password: email=${normalizedEmail}`);
+    // Deliberate generic message — prevents user-enumeration via distinct error responses
     throw new Error("Credenciales incorrectas.");
   }
   if (!user.isActive) {
@@ -290,11 +305,63 @@ export const login = async (email: string, password: string) => {
     throw new Error("Verificá tu email antes de iniciar sesión. Revisá tu correo o solicitá un nuevo código.");
   }
 
+  // ── Account-level lockout check ────────────────────────────────────────────
+  const now = new Date();
+
+  if (user.failedLoginLockUntil && user.failedLoginLockUntil > now) {
+    // Account is currently locked — tell the user how long to wait
+    const minutesLeft = Math.ceil(
+      (user.failedLoginLockUntil.getTime() - now.getTime()) / 60_000
+    );
+    console.log(
+      `[AUTH login] BLOCKED → account locked: email=${normalizedEmail}, minutesLeft=${minutesLeft}`
+    );
+    throw new Error(
+      `Demasiados intentos fallidos. Tu cuenta está bloqueada. Intenta de nuevo en ${minutesLeft} minuto${minutesLeft !== 1 ? "s" : ""}.`
+    );
+  }
+
+  // If a previous lock has expired, give the user a fresh counter
+  if (user.failedLoginLockUntil && user.failedLoginLockUntil <= now) {
+    await User.findByIdAndUpdate(user._id, {
+      failedLoginAttempts: 0,
+      failedLoginLockUntil: null,
+    });
+    user.failedLoginAttempts = 0;
+    user.failedLoginLockUntil = null;
+  }
+  // ──────────────────────────────────────────────────────────────────────────
+
   const valid = await bcrypt.compare(password, user.password);
+
   if (!valid) {
-    console.log(`[AUTH login] FAIL → wrong password: email=${normalizedEmail}`);
+    const attempts = (user.failedLoginAttempts ?? 0) + 1;
+    const update: Record<string, unknown> = { failedLoginAttempts: attempts };
+
+    if (attempts >= MAX_FAILED_LOGIN_ATTEMPTS) {
+      // Threshold reached — lock the account
+      update.failedLoginLockUntil = new Date(Date.now() + LOGIN_LOCK_DURATION_MS);
+      await User.findByIdAndUpdate(user._id, update);
+      console.log(
+        `[AUTH login] LOCKED → email=${normalizedEmail}, failedAttempts=${attempts}`
+      );
+      throw new Error(
+        "Demasiados intentos fallidos. Tu cuenta está bloqueada por 15 minutos."
+      );
+    }
+
+    await User.findByIdAndUpdate(user._id, update);
+    console.log(
+      `[AUTH login] FAIL → wrong password: email=${normalizedEmail}, failedAttempts=${attempts}/${MAX_FAILED_LOGIN_ATTEMPTS}`
+    );
     throw new Error("Credenciales incorrectas.");
   }
+
+  // ── Successful login — reset the lockout counter ───────────────────────────
+  await User.findByIdAndUpdate(user._id, {
+    failedLoginAttempts: 0,
+    failedLoginLockUntil: null,
+  });
 
   await syncRoleToDb(user);
 
@@ -303,7 +370,9 @@ export const login = async (email: string, password: string) => {
     generateRefreshToken(user._id.toString()),
   ]);
 
-  console.log(`[AUTH login] SUCCESS → email=${normalizedEmail}, role=${getEffectiveRole(user.email, user.role)}, userId=${user._id}`);
+  console.log(
+    `[AUTH login] SUCCESS → email=${normalizedEmail}, role=${getEffectiveRole(user.email, user.role)}, userId=${user._id}`
+  );
   return { token, refreshToken, user: sanitizeUser(user) };
 };
 
