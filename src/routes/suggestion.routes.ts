@@ -9,4 +9,11 @@ router.post("/", authMiddleware, suggestionController.createSuggestion);
 
 router.get("/", authMiddleware, roleMiddleware("admin"), suggestionController.getSuggestions);
 
+router.delete(
+  "/:id",
+  authMiddleware,
+  roleMiddleware("admin"),
+  suggestionController.deleteSuggestion
+);
+
 export default router;

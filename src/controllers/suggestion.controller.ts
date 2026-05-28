@@ -28,3 +28,15 @@ export const getSuggestions = async (_req: Request, res: Response): Promise<void
     res.status(500).json({ success: false, message: msg });
   }
 };
+
+export const deleteSuggestion = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const id = req.params.id as string;
+    await suggestionService.deleteSuggestion(id);
+    res.status(200).json({ success: true, message: "Sugerencia eliminada correctamente" });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Error al eliminar sugerencia";
+    const statusCode = msg === "Suggestion not found" ? 404 : 500;
+    res.status(statusCode).json({ success: false, message: msg });
+  }
+};

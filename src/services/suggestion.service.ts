@@ -9,3 +9,8 @@ export const createSuggestion = async (data: { user: string; message: string }) 
 export const getSuggestions = async () => {
   return Suggestion.find().sort({ createdAt: -1 }).populate(POPULATE_USER);
 };
+
+export const deleteSuggestion = async (id: string) => {
+  const suggestion = await Suggestion.findByIdAndDelete(id);
+  if (!suggestion) throw new Error("Suggestion not found");
+};
