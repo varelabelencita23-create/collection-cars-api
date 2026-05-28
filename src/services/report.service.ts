@@ -30,3 +30,8 @@ export const updateReportStatus = async (id: string, status: ReportStatus) => {
   if (!report) throw new Error("Report not found");
   return report;
 };
+
+export const deleteReport = async (id: string) => {
+  const report = await Report.findByIdAndDelete(id);
+  if (!report) throw new Error("Report not found");
+};

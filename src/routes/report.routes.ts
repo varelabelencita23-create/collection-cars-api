@@ -16,4 +16,11 @@ router.patch(
   reportController.updateReportStatus
 );
 
+router.delete(
+  "/:id",
+  authMiddleware,
+  roleMiddleware("admin"),
+  reportController.deleteReport
+);
+
 export default router;

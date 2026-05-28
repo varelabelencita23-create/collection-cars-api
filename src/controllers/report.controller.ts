@@ -59,3 +59,15 @@ export const updateReportStatus = async (req: Request, res: Response): Promise<v
     res.status(statusCode).json({ success: false, message: msg });
   }
 };
+
+export const deleteReport = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const id = req.params.id as string;
+    await reportService.deleteReport(id);
+    res.status(200).json({ success: true, message: "Reporte eliminado correctamente" });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Error al eliminar reporte";
+    const statusCode = msg === "Report not found" ? 404 : 500;
+    res.status(statusCode).json({ success: false, message: msg });
+  }
+};
