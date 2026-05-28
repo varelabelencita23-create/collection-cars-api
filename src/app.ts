@@ -15,6 +15,7 @@ import promotionRoutes from "./routes/promotion.routes";
 import ratingRoutes from "./routes/rating.routes";
 import reportRoutes from "./routes/report.routes";
 import suggestionRoutes from "./routes/suggestion.routes";
+import catalogRoutes from "./routes/catalog.routes";
 import { swaggerSpec } from "./config/swagger";
 import { notFoundHandler, errorHandler } from "./middleware/error.middleware";
 import { checkEmailConfigOnStartup } from "./config/email";
@@ -69,6 +70,7 @@ app.use("/api/promotions", promotionRoutes);
 app.use("/api/ratings", ratingRoutes);
 app.use("/api/reports", reportRoutes);
 app.use("/api/suggestions", suggestionRoutes);
+app.use("/api/catalogs", catalogRoutes);
 
 // 404 — must come after all routes
 app.use(notFoundHandler);
