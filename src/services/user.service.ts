@@ -5,7 +5,13 @@ import { sanitizeUser } from "./auth.service";
 
 export const getSellers = async () => {
   return User.find({ role: "seller" }).select(
-    "name email storeInfo.storeName storeInfo.promoImage isActive createdAt"
+    "name email storeInfo.storeName storeInfo.promoImage isActive sellerStatus createdAt"
+  );
+};
+
+export const getAdmins = async () => {
+  return User.find({ role: "admin" }).select(
+    "name email isActive createdAt"
   );
 };
 

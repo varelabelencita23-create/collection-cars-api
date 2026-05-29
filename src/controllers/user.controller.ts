@@ -68,6 +68,16 @@ export const getSellers = async (_req: Request, res: Response): Promise<void> =>
   }
 };
 
+export const getAdmins = async (_req: Request, res: Response): Promise<void> => {
+  try {
+    const admins = await userService.getAdmins();
+    res.status(200).json({ success: true, admins });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Error fetching admins";
+    res.status(500).json({ success: false, message: msg });
+  }
+};
+
 /**
  * @desc    Get total count of registered buyers (admin only)
  * @route   GET /api/users/buyers
