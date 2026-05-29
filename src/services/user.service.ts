@@ -1,4 +1,4 @@
-import User from "../models/User.model";
+﻿import User from "../models/User.model";
 import Product from "../models/Product.model";
 import { uploadToCloudinary, deleteFromCloudinary } from "../config/cloudinary";
 import { sanitizeUser } from "./auth.service";
@@ -17,7 +17,7 @@ export const getAdmins = async () => {
 
 /**
  * Returns the total count of registered buyers directly from MongoDB.
- * Uses countDocuments for maximum efficiency — no documents are loaded.
+ * Uses countDocuments for maximum efficiency â€” no documents are loaded.
  */
 export const getBuyerCount = async (): Promise<number> => {
   return User.countDocuments({ role: "buyer" });
@@ -132,29 +132,50 @@ export const degradeSeller = async (id: string) => {
  */
 export const updateProfile = async (
   userId: string,
-  data: { name?: string; phone?: string; email?: string; whatsappNumber?: string },
+  data: { name?: string; phone?: string; email?: string; whatsappNumber?: string; removeAvatar?: boolean },
   avatarFile?: Express.Multer.File
 ) => {
   const user = await User.findById(userId);
   if (!user) throw new Error("User not found");
 
   const setFields: Record<string, unknown> = {};
+  const unsetFields: Record<string, unknown> = {};
+
   if (data.name?.trim()) setFields.name = data.name.trim();
   if (data.email?.trim()) setFields.email = data.email.trim().toLowerCase();
   if (data.phone?.trim()) setFields.phone = data.phone.trim();
   if (data.whatsappNumber?.trim()) setFields["storeInfo.whatsappNumber"] = data.whatsappNumber.trim();
 
-  if (avatarFile) {
+  if (data.removeAvatar) {
+    if (user.avatar) {
+      try { await deleteFromCloudinary(user.avatar); } catch {}
+    }
+    unsetFields.avatar = "";
+  } else if (avatarFile) {
     if (user.avatar) await deleteFromCloudinary(user.avatar);
     setFields.avatar = await uploadToCloudinary(avatarFile.buffer, "avatars");
   }
 
+  const updateOp: Record<string, unknown> = {};
+  if (Object.keys(setFields).length > 0) updateOp.$set = setFields;
+  if (Object.keys(unsetFields).length > 0) updateOp.$unset = unsetFields;
+
+  // Ensure there is at least one operation to avoid a Mongoose no-op
+  if (!updateOp.$set && !updateOp.$unset) {
+    const updated = await User.findById(userId).select("-password");
+    if (!updated) throw new Error("User not found");
+    return sanitizeUser(updated);
+  }
+
   const updated = await User.findByIdAndUpdate(
     userId,
-    { $set: setFields },
+    updateOp,
     { new: true, runValidators: true }
   ).select("-password");
 
   if (!updated) throw new Error("User not found");
   return sanitizeUser(updated);
 };
+
+
+

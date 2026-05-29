@@ -158,6 +158,27 @@ export const getCategories = (_req: Request, res: Response): void => {
 };
 
 /**
+ * @desc    Bulk-update displayOrder for a list of products
+ * @route   PATCH /api/products/reorder
+ * @access  Private/Seller/Admin
+ */
+export const reorderProducts = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { items } = req.body;
+    if (!Array.isArray(items) || items.length === 0) {
+      res.status(400).json({ success: false, message: "items must be a non-empty array" });
+      return;
+    }
+    await productService.reorderProducts(req.user!.id, req.user!.role, items);
+    res.status(200).json({ success: true });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Error reordering products";
+    const status = msg === "Forbidden" ? 403 : 400;
+    res.status(status).json({ success: false, message: msg });
+  }
+};
+
+/**
  * @desc    Delete a product by ID
  * @route   DELETE /api/products/:id
  * @access  Private/Seller/Admin

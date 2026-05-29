@@ -32,6 +32,12 @@ export interface IProduct {
    * Cleared on reactivation or when the seller explicitly deletes the product.
    */
   pausedBySystem: boolean;
+  /**
+   * User-defined display position. Lower values appear first.
+   * Sellers and admins set this via the reorder endpoint.
+   * Defaults to 0; ties broken by createdAt DESC.
+   */
+  displayOrder: number;
 }
 
 const productSchema = new Schema<IProduct>(
@@ -92,6 +98,10 @@ const productSchema = new Schema<IProduct>(
       type: Boolean,
       default: false,
     },
+    displayOrder: {
+      type: Number,
+      default: 0,
+    },
   },
   { timestamps: true }
 );
@@ -109,5 +119,8 @@ productSchema.index({ seller: 1, createdAt: -1 });
 
 // pause/reactivate: find only system-paused products to restore
 productSchema.index({ seller: 1, pausedBySystem: 1 });
+
+// store view / my-products: ordered by seller-defined position
+productSchema.index({ seller: 1, displayOrder: 1, createdAt: -1 });
 
 export default model<IProduct>("Product", productSchema);

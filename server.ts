@@ -3,6 +3,7 @@ import app from "./src/app";
 import { connectDB } from "./src/config/db";
 import { connectCloudinary } from "./src/config/cloudinary";
 import { seedBrands, ensureOthersBrand } from "./src/seed/brands.seed";
+import { seedCategories } from "./src/services/category.service";
 import { checkEmailConfigOnStartup, verifyEmailTransport } from "./src/config/email";
 import User from "./src/models/User.model";
 
@@ -28,9 +29,14 @@ const ROUTES = [
   "GET    /api/brands/:id",
   "POST   /api/brands",
   "PUT    /api/brands/:id",
+  "PATCH  /api/brands/reorder",
   "DELETE /api/brands/:id",
+  "GET    /api/categories",
+  "PATCH  /api/categories/reorder",
   "GET    /api/products",
   "GET    /api/products/categories",
+  "GET    /api/products/mine",
+  "PATCH  /api/products/reorder",
   "GET    /api/products/:id",
   "POST   /api/products",
   "PUT    /api/products/:id",
@@ -94,6 +100,7 @@ const start = async () => {
 
   await seedBrands();
   await ensureOthersBrand();
+  await seedCategories();
 
   checkEmailConfigOnStartup();
 

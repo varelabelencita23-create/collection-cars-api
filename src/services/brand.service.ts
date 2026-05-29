@@ -77,6 +77,25 @@ export const updateBrand = async (
 };
 
 /**
+ * Bulk-updates the `order` field for a list of brands.
+ * Admin-only operation.
+ */
+export const reorderBrands = async (
+  items: Array<{ _id: string; order: number }>
+) => {
+  if (items.length === 0) return;
+
+  await Brand.bulkWrite(
+    items.map(({ _id, order }) => ({
+      updateOne: {
+        filter: { _id },
+        update: { $set: { order } },
+      },
+    }))
+  );
+};
+
+/**
  * Soft-deletes a brand. Before deactivating, reassigns all products
  * (active or inactive) that reference this brand to the "Otros" system brand.
  * @throws If the brand is not found or is the system brand

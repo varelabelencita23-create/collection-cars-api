@@ -1,4 +1,4 @@
-import { Request, Response } from "express";
+﻿import { Request, Response } from "express";
 import * as userService from "../services/user.service";
 
 /**
@@ -9,11 +9,12 @@ import * as userService from "../services/user.service";
 export const updateProfile = async (req: Request, res: Response): Promise<void> => {
   try {
     const avatarFile = req.file as Express.Multer.File | undefined;
-    const updateData: { name?: string; phone?: string; email?: string; whatsappNumber?: string } = {};
+    const updateData: { name?: string; phone?: string; email?: string; whatsappNumber?: string; removeAvatar?: boolean } = {};
     if (req.body.name !== undefined) updateData.name = req.body.name;
     if (req.body.phone !== undefined) updateData.phone = req.body.phone;
     if (req.body.email !== undefined) updateData.email = req.body.email;
     if (req.body.whatsappNumber !== undefined) updateData.whatsappNumber = req.body.whatsappNumber;
+    if (req.body.removeAvatar === "true") updateData.removeAvatar = true;
 
     const user = await userService.updateProfile(req.user!.id, updateData, avatarFile);
     res.status(200).json({ success: true, user });
@@ -30,7 +31,7 @@ export const updateProfile = async (req: Request, res: Response): Promise<void> 
 
 /**
  * @desc    Update a user's own profile by ID (PATCH /api/users/:id)
- * @access  Private — only the owner or an admin may update
+ * @access  Private â€” only the owner or an admin may update
  */
 export const updateProfileById = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -39,11 +40,12 @@ export const updateProfileById = async (req: Request, res: Response): Promise<vo
       return;
     }
     const avatarFile = req.file as Express.Multer.File | undefined;
-    const updateData: { name?: string; phone?: string; email?: string; whatsappNumber?: string } = {};
+    const updateData: { name?: string; phone?: string; email?: string; whatsappNumber?: string; removeAvatar?: boolean } = {};
     if (req.body.name !== undefined) updateData.name = req.body.name;
     if (req.body.phone !== undefined) updateData.phone = req.body.phone;
     if (req.body.email !== undefined) updateData.email = req.body.email;
     if (req.body.whatsappNumber !== undefined) updateData.whatsappNumber = req.body.whatsappNumber;
+    if (req.body.removeAvatar === "true") updateData.removeAvatar = true;
 
     const user = await userService.updateProfile(req.params.id as string, updateData, avatarFile);
     res.status(200).json({ success: true, user });
@@ -167,3 +169,4 @@ export const degradeSeller = async (req: Request, res: Response): Promise<void> 
     res.status(status).json({ success: false, message: msg });
   }
 };
+

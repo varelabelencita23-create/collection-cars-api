@@ -102,6 +102,13 @@ router.get("/categories", productController.getCategories);
 
 router.get("/mine", authMiddleware, productController.getMyProducts);
 
+router.patch(
+  "/reorder",
+  authMiddleware,
+  sellerOrAdminMiddleware,
+  productController.reorderProducts
+);
+
 /**
  * @openapi
  * /api/products/similar/{id}:

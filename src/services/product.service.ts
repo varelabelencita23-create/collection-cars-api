@@ -126,10 +126,14 @@ export const getProducts = async (filters: {
           },
         },
       },
-      // Primary: recency bucket (recent products surface first regardless of seller rating)
-      // Secondary: bayesian reputation (quality signal within each bucket)
-      // Tertiary: creation date (deterministic tie-breaker for stable pagination)
-      { $sort: { _recencyBucket: 1, _bayesianScore: -1, createdAt: -1 } },
+      // Store view: sort by seller-defined display order, then by creation date.
+      // Global catalog: Bayesian reputation primary, creation date tiebreaker.
+      {
+        $sort: (seller
+          ? { displayOrder: 1, createdAt: -1 }
+          : { _recencyBucket: 1, _bayesianScore: -1, createdAt: -1 }
+        ) as Record<string, 1 | -1>,
+      },
       { $skip: (page - 1) * limit },
       { $limit: limit },
       {
@@ -196,7 +200,7 @@ export const getMyProducts = async (userId: string) => {
     $or: [{ isActive: true }, { pausedBySystem: true }],
   })
     .populate("brand", "name iconUrl")
-    .sort({ createdAt: -1 });
+    .sort({ displayOrder: 1, createdAt: -1 });
 };
 
 /**
@@ -319,6 +323,36 @@ export const updateProduct = async (
   }
 
   return Product.findByIdAndUpdate(id, update, { new: true, runValidators: true });
+};
+
+/**
+ * Bulk-updates displayOrder for a list of products.
+ * Sellers can only reorder their own products; admins can reorder any.
+ * @throws If any product doesn't belong to the requesting seller
+ */
+export const reorderProducts = async (
+  userId: string,
+  userRole: string,
+  items: Array<{ _id: string; displayOrder: number }>
+) => {
+  if (items.length === 0) return;
+
+  if (userRole !== "admin") {
+    const owned = await Product.find({
+      _id: { $in: items.map((i) => i._id) },
+      seller: userId,
+    }).select("_id");
+    if (owned.length !== items.length) throw new Error("Forbidden");
+  }
+
+  await Product.bulkWrite(
+    items.map(({ _id, displayOrder }) => ({
+      updateOne: {
+        filter: { _id },
+        update: { $set: { displayOrder } },
+      },
+    }))
+  );
 };
 
 /**

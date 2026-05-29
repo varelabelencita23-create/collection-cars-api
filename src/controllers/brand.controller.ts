@@ -91,6 +91,26 @@ export const updateBrand = async (req: Request, res: Response): Promise<void> =>
 };
 
 /**
+ * @desc    Bulk-update display order for a list of brands
+ * @route   PATCH /api/brands/reorder
+ * @access  Private/Admin
+ */
+export const reorderBrands = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { items } = req.body;
+    if (!Array.isArray(items) || items.length === 0) {
+      res.status(400).json({ success: false, message: "items must be a non-empty array" });
+      return;
+    }
+    await brandService.reorderBrands(items);
+    res.status(200).json({ success: true });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Error reordering brands";
+    res.status(400).json({ success: false, message: msg });
+  }
+};
+
+/**
  * @desc    Delete a brand by ID
  * @route   DELETE /api/brands/:id
  * @access  Private/Admin

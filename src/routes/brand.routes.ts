@@ -31,6 +31,19 @@ const router = Router();
  */
 router.get("/", brandController.getAllBrands);
 
+/**
+ * PATCH /api/brands/reorder
+ * Bulk-updates the `order` field for a list of brands.
+ * Body: { items: [{ _id: string, order: number }] }
+ * Admin only.
+ */
+router.patch(
+  "/reorder",
+  authMiddleware,
+  roleMiddleware("admin"),
+  brandController.reorderBrands
+);
+
 router.get("/:id", brandController.getBrandById);
 
 /**
