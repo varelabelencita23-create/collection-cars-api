@@ -10,6 +10,14 @@ export const getSellers = async () => {
 };
 
 /**
+ * Returns the total count of registered buyers directly from MongoDB.
+ * Uses countDocuments for maximum efficiency — no documents are loaded.
+ */
+export const getBuyerCount = async (): Promise<number> => {
+  return User.countDocuments({ role: "buyer" });
+};
+
+/**
  * Toggles isActive for any user (buyer, seller, or admin).
  * For sellers, also syncs sellerStatus: "paused" when suspending, "approved" when reactivating,
  * so that getAllStores and getProducts filters remain consistent.

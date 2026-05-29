@@ -68,6 +68,21 @@ export const getSellers = async (_req: Request, res: Response): Promise<void> =>
   }
 };
 
+/**
+ * @desc    Get total count of registered buyers (admin only)
+ * @route   GET /api/users/buyers
+ * @access  Private/Admin
+ */
+export const getBuyers = async (_req: Request, res: Response): Promise<void> => {
+  try {
+    const total = await userService.getBuyerCount();
+    res.status(200).json({ success: true, total });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Error fetching buyer count";
+    res.status(500).json({ success: false, message: msg });
+  }
+};
+
 export const suspendUser = async (req: Request, res: Response): Promise<void> => {
   try {
     const user = await userService.toggleSuspend(req.params.id as string);

@@ -110,6 +110,13 @@ router.get(
   userController.getSellers
 );
 
+router.get(
+  "/buyers",
+  authMiddleware,
+  roleMiddleware("admin"),
+  userController.getBuyers
+);
+
 /**
  * @openapi
  * /api/users/{id}/suspend:
