@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.deleteProduct = exports.getCategories = exports.updateProduct = exports.createProduct = exports.getProductById = exports.getMyProducts = exports.getSimilarProducts = exports.getProducts = void 0;
+exports.deleteProduct = exports.reorderProducts = exports.getProductCount = exports.getCategories = exports.updateProduct = exports.createProduct = exports.getProductById = exports.getMyProducts = exports.getSimilarProducts = exports.getProducts = void 0;
 const productService = __importStar(require("../services/product.service"));
 const Product_model_1 = require("../models/Product.model");
 /**
@@ -180,6 +180,44 @@ const getCategories = (_req, res) => {
     res.status(200).json({ success: true, categories: Product_model_1.PRODUCT_CATEGORIES });
 };
 exports.getCategories = getCategories;
+/**
+ * @desc    Get total count of all active products (admin stats)
+ * @route   GET /api/products/count
+ * @access  Private/Admin
+ */
+const getProductCount = async (_req, res) => {
+    try {
+        const total = await productService.countActiveProducts();
+        res.status(200).json({ success: true, total });
+    }
+    catch (error) {
+        const msg = error instanceof Error ? error.message : "Error counting products";
+        res.status(500).json({ success: false, message: msg });
+    }
+};
+exports.getProductCount = getProductCount;
+/**
+ * @desc    Bulk-update displayOrder for a list of products
+ * @route   PATCH /api/products/reorder
+ * @access  Private/Seller/Admin
+ */
+const reorderProducts = async (req, res) => {
+    try {
+        const { items } = req.body;
+        if (!Array.isArray(items) || items.length === 0) {
+            res.status(400).json({ success: false, message: "items must be a non-empty array" });
+            return;
+        }
+        await productService.reorderProducts(req.user.id, req.user.role, items);
+        res.status(200).json({ success: true });
+    }
+    catch (error) {
+        const msg = error instanceof Error ? error.message : "Error reordering products";
+        const status = msg === "Forbidden" ? 403 : 400;
+        res.status(status).json({ success: false, message: msg });
+    }
+};
+exports.reorderProducts = reorderProducts;
 /**
  * @desc    Delete a product by ID
  * @route   DELETE /api/products/:id

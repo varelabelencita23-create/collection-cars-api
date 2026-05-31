@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.deleteBrand = exports.updateBrand = exports.createBrand = exports.getBrandById = exports.getAllBrands = void 0;
+exports.deleteBrand = exports.reorderBrands = exports.updateBrand = exports.createBrand = exports.getBrandById = exports.getAllBrands = void 0;
 const brandService = __importStar(require("../services/brand.service"));
 const cloudinary_1 = require("../config/cloudinary");
 /**
@@ -123,6 +123,27 @@ const updateBrand = async (req, res) => {
     }
 };
 exports.updateBrand = updateBrand;
+/**
+ * @desc    Bulk-update display order for a list of brands
+ * @route   PATCH /api/brands/reorder
+ * @access  Private/Admin
+ */
+const reorderBrands = async (req, res) => {
+    try {
+        const { items } = req.body;
+        if (!Array.isArray(items) || items.length === 0) {
+            res.status(400).json({ success: false, message: "items must be a non-empty array" });
+            return;
+        }
+        await brandService.reorderBrands(items);
+        res.status(200).json({ success: true });
+    }
+    catch (error) {
+        const msg = error instanceof Error ? error.message : "Error reordering brands";
+        res.status(400).json({ success: false, message: msg });
+    }
+};
+exports.reorderBrands = reorderBrands;
 /**
  * @desc    Delete a brand by ID
  * @route   DELETE /api/brands/:id

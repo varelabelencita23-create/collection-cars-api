@@ -41,5 +41,6 @@ const router = (0, express_1.Router)();
 router.post("/", auth_middleware_1.authMiddleware, reportController.createReport);
 router.get("/", auth_middleware_1.authMiddleware, (0, role_middleware_1.roleMiddleware)("admin"), reportController.getReports);
 router.patch("/:id/status", auth_middleware_1.authMiddleware, (0, role_middleware_1.roleMiddleware)("admin"), reportController.updateReportStatus);
+router.delete("/:id", auth_middleware_1.authMiddleware, (0, role_middleware_1.roleMiddleware)("admin"), reportController.deleteReport);
 exports.default = router;
 //# sourceMappingURL=report.routes.js.map

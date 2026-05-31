@@ -158,6 +158,21 @@ export const getCategories = (_req: Request, res: Response): void => {
 };
 
 /**
+ * @desc    Get total count of all active products (admin stats)
+ * @route   GET /api/products/count
+ * @access  Private/Admin
+ */
+export const getProductCount = async (_req: Request, res: Response): Promise<void> => {
+  try {
+    const total = await productService.countActiveProducts();
+    res.status(200).json({ success: true, total });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Error counting products";
+    res.status(500).json({ success: false, message: msg });
+  }
+};
+
+/**
  * @desc    Bulk-update displayOrder for a list of products
  * @route   PATCH /api/products/reorder
  * @access  Private/Seller/Admin

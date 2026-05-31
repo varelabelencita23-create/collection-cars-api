@@ -68,6 +68,10 @@ const productSchema = new mongoose_1.Schema({
         type: Boolean,
         default: false,
     },
+    displayOrder: {
+        type: Number,
+        default: 0,
+    },
 }, { timestamps: true });
 // ─── Indexes ──────────────────────────────────────────────────────────────────
 // Home feed: isActive equality, then seller $in filter, then createdAt for sort
@@ -78,5 +82,7 @@ productSchema.index({ isActive: 1, brand: 1 });
 productSchema.index({ seller: 1, createdAt: -1 });
 // pause/reactivate: find only system-paused products to restore
 productSchema.index({ seller: 1, pausedBySystem: 1 });
+// store view / my-products: ordered by seller-defined position
+productSchema.index({ seller: 1, displayOrder: 1, createdAt: -1 });
 exports.default = (0, mongoose_1.model)("Product", productSchema);
 //# sourceMappingURL=Product.model.js.map

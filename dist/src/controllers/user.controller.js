@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.degradeSeller = exports.deleteUser = exports.reactivateSeller = exports.pauseSeller = exports.suspendUser = exports.getSellers = exports.updateProfileById = exports.updateProfile = void 0;
+exports.degradeSeller = exports.deleteUser = exports.reactivateSeller = exports.pauseSeller = exports.suspendUser = exports.getBuyers = exports.getAdmins = exports.getSellers = exports.updateProfileById = exports.updateProfile = void 0;
 const userService = __importStar(require("../services/user.service"));
 /**
  * @desc    Update the authenticated user's name and/or avatar
@@ -52,6 +52,8 @@ const updateProfile = async (req, res) => {
             updateData.email = req.body.email;
         if (req.body.whatsappNumber !== undefined)
             updateData.whatsappNumber = req.body.whatsappNumber;
+        if (req.body.removeAvatar === "true")
+            updateData.removeAvatar = true;
         const user = await userService.updateProfile(req.user.id, updateData, avatarFile);
         res.status(200).json({ success: true, user });
     }
@@ -68,7 +70,7 @@ const updateProfile = async (req, res) => {
 exports.updateProfile = updateProfile;
 /**
  * @desc    Update a user's own profile by ID (PATCH /api/users/:id)
- * @access  Private — only the owner or an admin may update
+ * @access  Private â€” only the owner or an admin may update
  */
 const updateProfileById = async (req, res) => {
     try {
@@ -86,6 +88,8 @@ const updateProfileById = async (req, res) => {
             updateData.email = req.body.email;
         if (req.body.whatsappNumber !== undefined)
             updateData.whatsappNumber = req.body.whatsappNumber;
+        if (req.body.removeAvatar === "true")
+            updateData.removeAvatar = true;
         const user = await userService.updateProfile(req.params.id, updateData, avatarFile);
         res.status(200).json({ success: true, user });
     }
@@ -111,6 +115,33 @@ const getSellers = async (_req, res) => {
     }
 };
 exports.getSellers = getSellers;
+const getAdmins = async (_req, res) => {
+    try {
+        const admins = await userService.getAdmins();
+        res.status(200).json({ success: true, admins });
+    }
+    catch (error) {
+        const msg = error instanceof Error ? error.message : "Error fetching admins";
+        res.status(500).json({ success: false, message: msg });
+    }
+};
+exports.getAdmins = getAdmins;
+/**
+ * @desc    Get total count of registered buyers (admin only)
+ * @route   GET /api/users/buyers
+ * @access  Private/Admin
+ */
+const getBuyers = async (_req, res) => {
+    try {
+        const total = await userService.getBuyerCount();
+        res.status(200).json({ success: true, total });
+    }
+    catch (error) {
+        const msg = error instanceof Error ? error.message : "Error fetching buyer count";
+        res.status(500).json({ success: false, message: msg });
+    }
+};
+exports.getBuyers = getBuyers;
 const suspendUser = async (req, res) => {
     try {
         const user = await userService.toggleSuspend(req.params.id);

@@ -63,6 +63,13 @@ const router = (0, express_1.Router)();
  *                     $ref: '#/components/schemas/Brand'
  */
 router.get("/", brandController.getAllBrands);
+/**
+ * PATCH /api/brands/reorder
+ * Bulk-updates the `order` field for a list of brands.
+ * Body: { items: [{ _id: string, order: number }] }
+ * Admin only.
+ */
+router.patch("/reorder", auth_middleware_1.authMiddleware, (0, role_middleware_1.roleMiddleware)("admin"), brandController.reorderBrands);
 router.get("/:id", brandController.getBrandById);
 /**
  * @openapi

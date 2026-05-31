@@ -142,6 +142,8 @@ router.patch(
  *       404:
  *         description: Reference product not found
  */
+router.get("/count", authMiddleware, roleMiddleware("admin"), productController.getProductCount);
+
 router.get("/similar/:id", productController.getSimilarProducts);
 
 router.get("/:id", productController.getProductById);

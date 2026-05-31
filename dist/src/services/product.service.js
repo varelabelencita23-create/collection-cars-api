@@ -36,7 +36,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.deleteProduct = exports.updateProduct = exports.createProduct = exports.getProductById = exports.getMyProducts = exports.getSimilarProducts = exports.getProducts = void 0;
+exports.deleteProduct = exports.reorderProducts = exports.updateProduct = exports.createProduct = exports.getProductById = exports.getMyProducts = exports.getSimilarProducts = exports.countActiveProducts = exports.getProducts = void 0;
 const mongoose_1 = require("mongoose");
 const Product_model_1 = __importDefault(require("../models/Product.model"));
 const Brand_model_1 = __importDefault(require("../models/Brand.model"));
@@ -54,7 +54,8 @@ const resolveValidBrandId = async (brandId) => {
     return (0, brand_service_1.getOthersBrandId)();
 };
 /**
- * Returns a paginated list of active products sorted by seller rating (desc), then by date.
+ * Returns a paginated list of active products in random order for equal seller exposure.
+ * Products from the last 7 days always surface first (recency bucket 0).
  * @param filters.brand - Filter by brand ObjectId
  * @param filters.seller - Filter by seller ObjectId
  * @param filters.search - Case-insensitive partial match on title
@@ -95,9 +96,8 @@ const getProducts = async (filters) => {
     else {
         query.seller = { $in: activeSellerIds };
     }
-    // Fixed timestamps per request — keeps sort stable across all pages of the same session
-    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    // Matches the 72-hour window used by the frontend isNewProduct() utility.
+    const seventyTwoHoursAgo = new Date(Date.now() - 72 * 60 * 60 * 1000);
     const [total, products] = await Promise.all([
         Product_model_1.default.countDocuments(query),
         Product_model_1.default.aggregate([
@@ -116,48 +116,26 @@ const getProducts = async (filters) => {
             {
                 $addFields: {
                     seller: { $arrayElemAt: ["$sellerData", 0] },
-                    // Bayesian-smoothed reputation score.
-                    // Sellers with 0 reviews get a neutral ~3.5 instead of 0, preventing
-                    // new sellers from being buried below every rated seller.
-                    // Formula: (reviews × rating + m × C) / (reviews + m)   m=3, C=3.5
-                    _bayesianScore: {
-                        $divide: [
-                            {
-                                $add: [
-                                    {
-                                        $multiply: [
-                                            { $ifNull: [{ $arrayElemAt: ["$sellerData.totalReviews", 0] }, 0] },
-                                            { $ifNull: [{ $arrayElemAt: ["$sellerData.averageRating", 0] }, 0] },
-                                        ],
-                                    },
-                                    10.5, // m × C = 3 × 3.5
-                                ],
-                            },
-                            {
-                                $add: [
-                                    { $ifNull: [{ $arrayElemAt: ["$sellerData.totalReviews", 0] }, 0] },
-                                    3,
-                                ],
-                            },
-                        ],
-                    },
-                    // Recency bucket: 0 = last 7 days, 1 = last 30 days, 2 = older.
-                    // Bucket 0 always surfaces first so newly uploaded products are immediately visible.
+                    // Random seed assigned per document per request — gives all sellers equal exposure.
+                    _randomSeed: { $rand: {} },
+                    // Recency bucket: 0 = last 72 h (shows "Nuevo" badge in app), 1 = everything else.
+                    // Keeps the "new" group at the top of the feed, matching the frontend isNewProduct() window.
                     _recencyBucket: {
-                        $switch: {
-                            branches: [
-                                { case: { $gte: ["$createdAt", sevenDaysAgo] }, then: 0 },
-                                { case: { $gte: ["$createdAt", thirtyDaysAgo] }, then: 1 },
-                            ],
-                            default: 2,
+                        $cond: {
+                            if: { $gte: ["$createdAt", seventyTwoHoursAgo] },
+                            then: 0,
+                            else: 1,
                         },
                     },
                 },
             },
-            // Primary: recency bucket (recent products surface first regardless of seller rating)
-            // Secondary: bayesian reputation (quality signal within each bucket)
-            // Tertiary: creation date (deterministic tie-breaker for stable pagination)
-            { $sort: { _recencyBucket: 1, _bayesianScore: -1, createdAt: -1 } },
+            // Store view: sort by seller-defined display order, then by creation date.
+            // Global catalog: random within each recency bucket for equal seller exposure.
+            {
+                $sort: (seller
+                    ? { displayOrder: 1, createdAt: -1 }
+                    : { _recencyBucket: 1, _randomSeed: 1 }),
+            },
             { $skip: (page - 1) * limit },
             { $limit: limit },
             {
@@ -174,12 +152,21 @@ const getProducts = async (filters) => {
                     brand: { $arrayElemAt: ["$brandData", 0] },
                 },
             },
-            { $project: { sellerData: 0, brandData: 0, _bayesianScore: 0, _recencyBucket: 0 } },
+            { $project: { sellerData: 0, brandData: 0, _randomSeed: 0, _recencyBucket: 0 } },
         ]),
     ]);
     return { products, total, page, pages: Math.ceil(total / limit) };
 };
 exports.getProducts = getProducts;
+/**
+ * Returns the total count of all active products across every seller.
+ * Used by admin stats — does not filter by seller status so paused-seller
+ * products are included in the platform total.
+ */
+const countActiveProducts = async () => {
+    return Product_model_1.default.countDocuments({ isActive: true });
+};
+exports.countActiveProducts = countActiveProducts;
 /**
  * Returns up to 6 active products similar to the given product.
  * Similarity criteria: same brand (required) + same category (when present),
@@ -222,7 +209,7 @@ const getMyProducts = async (userId) => {
         $or: [{ isActive: true }, { pausedBySystem: true }],
     })
         .populate("brand", "name iconUrl")
-        .sort({ createdAt: -1 });
+        .sort({ displayOrder: 1, createdAt: -1 });
 };
 exports.getMyProducts = getMyProducts;
 /**
@@ -311,6 +298,30 @@ keptImages) => {
     return Product_model_1.default.findByIdAndUpdate(id, update, { new: true, runValidators: true });
 };
 exports.updateProduct = updateProduct;
+/**
+ * Bulk-updates displayOrder for a list of products.
+ * Sellers can only reorder their own products; admins can reorder any.
+ * @throws If any product doesn't belong to the requesting seller
+ */
+const reorderProducts = async (userId, userRole, items) => {
+    if (items.length === 0)
+        return;
+    if (userRole !== "admin") {
+        const owned = await Product_model_1.default.find({
+            _id: { $in: items.map((i) => i._id) },
+            seller: userId,
+        }).select("_id");
+        if (owned.length !== items.length)
+            throw new Error("Forbidden");
+    }
+    await Product_model_1.default.bulkWrite(items.map(({ _id, displayOrder }) => ({
+        updateOne: {
+            filter: { _id },
+            update: { $set: { displayOrder } },
+        },
+    })));
+};
+exports.reorderProducts = reorderProducts;
 /**
  * Soft-deletes a product by setting isActive to false.
  * Sellers can only delete their own products; admins can delete any.

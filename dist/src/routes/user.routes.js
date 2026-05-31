@@ -125,6 +125,8 @@ router.patch("/:id", auth_middleware_1.authMiddleware, upload_middleware_1.uploa
  *         description: Forbidden – admin role required
  */
 router.get("/sellers", auth_middleware_1.authMiddleware, (0, role_middleware_1.roleMiddleware)("admin"), userController.getSellers);
+router.get("/buyers", auth_middleware_1.authMiddleware, (0, role_middleware_1.roleMiddleware)("admin"), userController.getBuyers);
+router.get("/admins", auth_middleware_1.authMiddleware, (0, role_middleware_1.roleMiddleware)("admin"), userController.getAdmins);
 /**
  * @openapi
  * /api/users/{id}/suspend:

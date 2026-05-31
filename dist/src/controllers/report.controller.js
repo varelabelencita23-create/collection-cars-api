@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.updateReportStatus = exports.getReports = exports.createReport = void 0;
+exports.deleteReport = exports.updateReportStatus = exports.getReports = exports.createReport = void 0;
 const reportService = __importStar(require("../services/report.service"));
 const Report_model_1 = require("../models/Report.model");
 const createReport = async (req, res) => {
@@ -91,4 +91,17 @@ const updateReportStatus = async (req, res) => {
     }
 };
 exports.updateReportStatus = updateReportStatus;
+const deleteReport = async (req, res) => {
+    try {
+        const id = req.params.id;
+        await reportService.deleteReport(id);
+        res.status(200).json({ success: true, message: "Reporte eliminado correctamente" });
+    }
+    catch (error) {
+        const msg = error instanceof Error ? error.message : "Error al eliminar reporte";
+        const statusCode = msg === "Report not found" ? 404 : 500;
+        res.status(statusCode).json({ success: false, message: msg });
+    }
+};
+exports.deleteReport = deleteReport;
 //# sourceMappingURL=report.controller.js.map

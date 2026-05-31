@@ -16,7 +16,8 @@ const resolveValidBrandId = async (brandId: string): Promise<string> => {
 };
 
 /**
- * Returns a paginated list of active products sorted by seller rating (desc), then by date.
+ * Returns a paginated list of active products in random order for equal seller exposure.
+ * Products from the last 7 days always surface first (recency bucket 0).
  * @param filters.brand - Filter by brand ObjectId
  * @param filters.seller - Filter by seller ObjectId
  * @param filters.search - Case-insensitive partial match on title
@@ -64,9 +65,8 @@ export const getProducts = async (filters: {
     query.seller = { $in: activeSellerIds };
   }
 
-  // Fixed timestamps per request — keeps sort stable across all pages of the same session
-  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  // Matches the 72-hour window used by the frontend isNewProduct() utility.
+  const seventyTwoHoursAgo = new Date(Date.now() - 72 * 60 * 60 * 1000);
 
   const [total, products] = await Promise.all([
     Product.countDocuments(query),
@@ -87,51 +87,26 @@ export const getProducts = async (filters: {
         $addFields: {
           seller: { $arrayElemAt: ["$sellerData", 0] },
 
-          // Bayesian-smoothed reputation score.
-          // Sellers with 0 reviews get a neutral ~3.5 instead of 0, preventing
-          // new sellers from being buried below every rated seller.
-          // Formula: (reviews × rating + m × C) / (reviews + m)   m=3, C=3.5
-          _bayesianScore: {
-            $divide: [
-              {
-                $add: [
-                  {
-                    $multiply: [
-                      { $ifNull: [{ $arrayElemAt: ["$sellerData.totalReviews", 0] }, 0] },
-                      { $ifNull: [{ $arrayElemAt: ["$sellerData.averageRating", 0] }, 0] },
-                    ],
-                  },
-                  10.5,  // m × C = 3 × 3.5
-                ],
-              },
-              {
-                $add: [
-                  { $ifNull: [{ $arrayElemAt: ["$sellerData.totalReviews", 0] }, 0] },
-                  3,
-                ],
-              },
-            ],
-          },
+          // Random seed assigned per document per request — gives all sellers equal exposure.
+          _randomSeed: { $rand: {} },
 
-          // Recency bucket: 0 = last 7 days, 1 = last 30 days, 2 = older.
-          // Bucket 0 always surfaces first so newly uploaded products are immediately visible.
+          // Recency bucket: 0 = last 72 h (shows "Nuevo" badge in app), 1 = everything else.
+          // Keeps the "new" group at the top of the feed, matching the frontend isNewProduct() window.
           _recencyBucket: {
-            $switch: {
-              branches: [
-                { case: { $gte: ["$createdAt", sevenDaysAgo] }, then: 0 },
-                { case: { $gte: ["$createdAt", thirtyDaysAgo] }, then: 1 },
-              ],
-              default: 2,
+            $cond: {
+              if: { $gte: ["$createdAt", seventyTwoHoursAgo] },
+              then: 0,
+              else: 1,
             },
           },
         },
       },
       // Store view: sort by seller-defined display order, then by creation date.
-      // Global catalog: Bayesian reputation primary, creation date tiebreaker.
+      // Global catalog: random within each recency bucket for equal seller exposure.
       {
         $sort: (seller
           ? { displayOrder: 1, createdAt: -1 }
-          : { _recencyBucket: 1, _bayesianScore: -1, createdAt: -1 }
+          : { _recencyBucket: 1, _randomSeed: 1 }
         ) as Record<string, 1 | -1>,
       },
       { $skip: (page - 1) * limit },
@@ -150,11 +125,20 @@ export const getProducts = async (filters: {
           brand: { $arrayElemAt: ["$brandData", 0] },
         },
       },
-      { $project: { sellerData: 0, brandData: 0, _bayesianScore: 0, _recencyBucket: 0 } },
+      { $project: { sellerData: 0, brandData: 0, _randomSeed: 0, _recencyBucket: 0 } },
     ]),
   ]);
 
   return { products, total, page, pages: Math.ceil(total / limit) };
+};
+
+/**
+ * Returns the total count of all active products across every seller.
+ * Used by admin stats — does not filter by seller status so paused-seller
+ * products are included in the platform total.
+ */
+export const countActiveProducts = async (): Promise<number> => {
+  return Product.countDocuments({ isActive: true });
 };
 
 /**

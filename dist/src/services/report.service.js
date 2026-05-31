@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.updateReportStatus = exports.getReports = exports.createReport = void 0;
+exports.deleteReport = exports.updateReportStatus = exports.getReports = exports.createReport = void 0;
 const Report_model_1 = __importDefault(require("../models/Report.model"));
 const POPULATE_REPORTER = { path: "reporter", select: "name email role" };
 const createReport = async (data) => {
@@ -26,4 +26,10 @@ const updateReportStatus = async (id, status) => {
     return report;
 };
 exports.updateReportStatus = updateReportStatus;
+const deleteReport = async (id) => {
+    const report = await Report_model_1.default.findByIdAndDelete(id);
+    if (!report)
+        throw new Error("Report not found");
+};
+exports.deleteReport = deleteReport;
 //# sourceMappingURL=report.service.js.map

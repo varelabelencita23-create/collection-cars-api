@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getSuggestions = exports.createSuggestion = void 0;
+exports.deleteSuggestion = exports.getSuggestions = exports.createSuggestion = void 0;
 const suggestionService = __importStar(require("../services/suggestion.service"));
 const createSuggestion = async (req, res) => {
     try {
@@ -63,4 +63,17 @@ const getSuggestions = async (_req, res) => {
     }
 };
 exports.getSuggestions = getSuggestions;
+const deleteSuggestion = async (req, res) => {
+    try {
+        const id = req.params.id;
+        await suggestionService.deleteSuggestion(id);
+        res.status(200).json({ success: true, message: "Sugerencia eliminada correctamente" });
+    }
+    catch (error) {
+        const msg = error instanceof Error ? error.message : "Error al eliminar sugerencia";
+        const statusCode = msg === "Suggestion not found" ? 404 : 500;
+        res.status(statusCode).json({ success: false, message: msg });
+    }
+};
+exports.deleteSuggestion = deleteSuggestion;
 //# sourceMappingURL=suggestion.controller.js.map

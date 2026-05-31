@@ -3,15 +3,27 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.updateProfile = exports.degradeSeller = exports.deleteUser = exports.reactivateSeller = exports.pauseSeller = exports.toggleSuspend = exports.getSellers = void 0;
+exports.updateProfile = exports.degradeSeller = exports.deleteUser = exports.reactivateSeller = exports.pauseSeller = exports.toggleSuspend = exports.getBuyerCount = exports.getAdmins = exports.getSellers = void 0;
 const User_model_1 = __importDefault(require("../models/User.model"));
 const Product_model_1 = __importDefault(require("../models/Product.model"));
 const cloudinary_1 = require("../config/cloudinary");
 const auth_service_1 = require("./auth.service");
 const getSellers = async () => {
-    return User_model_1.default.find({ role: "seller" }).select("name email storeInfo.storeName storeInfo.promoImage isActive createdAt");
+    return User_model_1.default.find({ role: "seller" }).select("name email storeInfo.storeName storeInfo.promoImage isActive sellerStatus createdAt");
 };
 exports.getSellers = getSellers;
+const getAdmins = async () => {
+    return User_model_1.default.find({ role: "admin" }).select("name email isActive createdAt");
+};
+exports.getAdmins = getAdmins;
+/**
+ * Returns the total count of registered buyers directly from MongoDB.
+ * Uses countDocuments for maximum efficiency â€” no documents are loaded.
+ */
+const getBuyerCount = async () => {
+    return User_model_1.default.countDocuments({ role: "buyer" });
+};
+exports.getBuyerCount = getBuyerCount;
 /**
  * Toggles isActive for any user (buyer, seller, or admin).
  * For sellers, also syncs sellerStatus: "paused" when suspending, "approved" when reactivating,
@@ -110,6 +122,7 @@ const updateProfile = async (userId, data, avatarFile) => {
     if (!user)
         throw new Error("User not found");
     const setFields = {};
+    const unsetFields = {};
     if (data.name?.trim())
         setFields.name = data.name.trim();
     if (data.email?.trim())
@@ -118,12 +131,33 @@ const updateProfile = async (userId, data, avatarFile) => {
         setFields.phone = data.phone.trim();
     if (data.whatsappNumber?.trim())
         setFields["storeInfo.whatsappNumber"] = data.whatsappNumber.trim();
-    if (avatarFile) {
+    if (data.removeAvatar) {
+        if (user.avatar) {
+            try {
+                await (0, cloudinary_1.deleteFromCloudinary)(user.avatar);
+            }
+            catch { }
+        }
+        unsetFields.avatar = "";
+    }
+    else if (avatarFile) {
         if (user.avatar)
             await (0, cloudinary_1.deleteFromCloudinary)(user.avatar);
         setFields.avatar = await (0, cloudinary_1.uploadToCloudinary)(avatarFile.buffer, "avatars");
     }
-    const updated = await User_model_1.default.findByIdAndUpdate(userId, { $set: setFields }, { new: true, runValidators: true }).select("-password");
+    const updateOp = {};
+    if (Object.keys(setFields).length > 0)
+        updateOp.$set = setFields;
+    if (Object.keys(unsetFields).length > 0)
+        updateOp.$unset = unsetFields;
+    // Ensure there is at least one operation to avoid a Mongoose no-op
+    if (!updateOp.$set && !updateOp.$unset) {
+        const updated = await User_model_1.default.findById(userId).select("-password");
+        if (!updated)
+            throw new Error("User not found");
+        return (0, auth_service_1.sanitizeUser)(updated);
+    }
+    const updated = await User_model_1.default.findByIdAndUpdate(userId, updateOp, { new: true, runValidators: true }).select("-password");
     if (!updated)
         throw new Error("User not found");
     return (0, auth_service_1.sanitizeUser)(updated);

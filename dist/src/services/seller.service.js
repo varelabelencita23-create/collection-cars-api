@@ -63,15 +63,23 @@ const approveRequest = async (requestId) => {
         throw new Error("Request not found");
     if (request.status !== "pending")
         throw new Error("Request already processed");
+    // Update user FIRST so that if it fails the request stays "pending" and can be retried.
+    // findByIdAndUpdate returns null silently when the user is not found — treat that as an error.
+    const updatedUser = await User_model_1.default.findByIdAndUpdate(request.user, {
+        $set: {
+            role: "seller",
+            sellerStatus: "approved",
+            "storeInfo.storeName": request.businessName,
+            "storeInfo.startDate": new Date(),
+            ...(request.contactPhone ? { "storeInfo.whatsappNumber": request.contactPhone } : {}),
+        },
+    }, { new: true });
+    if (!updatedUser) {
+        throw new Error("User not found — seller upgrade failed");
+    }
     request.status = "approved";
     request.reviewedAt = new Date();
     await request.save();
-    await User_model_1.default.findByIdAndUpdate(request.user, {
-        role: "seller",
-        sellerStatus: "approved",
-        "storeInfo.startDate": new Date(),
-        ...(request.contactPhone ? { "storeInfo.whatsappNumber": request.contactPhone } : {}),
-    });
     return request;
 };
 exports.approveRequest = approveRequest;

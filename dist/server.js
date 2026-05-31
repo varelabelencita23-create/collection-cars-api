@@ -8,6 +8,7 @@ const app_1 = __importDefault(require("./src/app"));
 const db_1 = require("./src/config/db");
 const cloudinary_1 = require("./src/config/cloudinary");
 const brands_seed_1 = require("./src/seed/brands.seed");
+const category_service_1 = require("./src/services/category.service");
 const email_1 = require("./src/config/email");
 const User_model_1 = __importDefault(require("./src/models/User.model"));
 const PORT = process.env.PORT || 3000;
@@ -30,9 +31,14 @@ const ROUTES = [
     "GET    /api/brands/:id",
     "POST   /api/brands",
     "PUT    /api/brands/:id",
+    "PATCH  /api/brands/reorder",
     "DELETE /api/brands/:id",
+    "GET    /api/categories",
+    "PATCH  /api/categories/reorder",
     "GET    /api/products",
     "GET    /api/products/categories",
+    "GET    /api/products/mine",
+    "PATCH  /api/products/reorder",
     "GET    /api/products/:id",
     "POST   /api/products",
     "PUT    /api/products/:id",
@@ -86,6 +92,7 @@ const start = async () => {
     }
     await (0, brands_seed_1.seedBrands)();
     await (0, brands_seed_1.ensureOthersBrand)();
+    await (0, category_service_1.seedCategories)();
     (0, email_1.checkEmailConfigOnStartup)();
     app_1.default.listen(PORT, () => {
         console.log(`\nServer running on http://localhost:${PORT}`);

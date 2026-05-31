@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.deleteBrand = exports.updateBrand = exports.createBrand = exports.getBrandById = exports.getAllBrands = exports.getOthersBrandId = void 0;
+exports.deleteBrand = exports.reorderBrands = exports.updateBrand = exports.createBrand = exports.getBrandById = exports.getAllBrands = exports.getOthersBrandId = void 0;
 const Brand_model_1 = __importDefault(require("../models/Brand.model"));
 const Product_model_1 = __importDefault(require("../models/Product.model"));
 // Module-level cache — avoids repeated DB lookups after the first call.
@@ -64,6 +64,21 @@ const updateBrand = async (id, data) => {
     return Brand_model_1.default.findByIdAndUpdate(id, safeData, { new: true, runValidators: true });
 };
 exports.updateBrand = updateBrand;
+/**
+ * Bulk-updates the `order` field for a list of brands.
+ * Admin-only operation.
+ */
+const reorderBrands = async (items) => {
+    if (items.length === 0)
+        return;
+    await Brand_model_1.default.bulkWrite(items.map(({ _id, order }) => ({
+        updateOne: {
+            filter: { _id },
+            update: { $set: { order } },
+        },
+    })));
+};
+exports.reorderBrands = reorderBrands;
 /**
  * Soft-deletes a brand. Before deactivating, reassigns all products
  * (active or inactive) that reference this brand to the "Otros" system brand.

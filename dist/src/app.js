@@ -19,6 +19,8 @@ const promotion_routes_1 = __importDefault(require("./routes/promotion.routes"))
 const rating_routes_1 = __importDefault(require("./routes/rating.routes"));
 const report_routes_1 = __importDefault(require("./routes/report.routes"));
 const suggestion_routes_1 = __importDefault(require("./routes/suggestion.routes"));
+const catalog_routes_1 = __importDefault(require("./routes/catalog.routes"));
+const category_routes_1 = __importDefault(require("./routes/category.routes"));
 const swagger_1 = require("./config/swagger");
 const error_middleware_1 = require("./middleware/error.middleware");
 const email_1 = require("./config/email");
@@ -64,6 +66,8 @@ app.use("/api/promotions", promotion_routes_1.default);
 app.use("/api/ratings", rating_routes_1.default);
 app.use("/api/reports", report_routes_1.default);
 app.use("/api/suggestions", suggestion_routes_1.default);
+app.use("/api/catalogs", catalog_routes_1.default);
+app.use("/api/categories", category_routes_1.default);
 // 404 — must come after all routes
 app.use(error_middleware_1.notFoundHandler);
 // Global error handler — must be last

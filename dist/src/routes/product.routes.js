@@ -132,6 +132,7 @@ router.get("/", productController.getProducts);
  */
 router.get("/categories", productController.getCategories);
 router.get("/mine", auth_middleware_1.authMiddleware, productController.getMyProducts);
+router.patch("/reorder", auth_middleware_1.authMiddleware, role_middleware_1.sellerOrAdminMiddleware, productController.reorderProducts);
 /**
  * @openapi
  * /api/products/similar/{id}:
@@ -165,6 +166,7 @@ router.get("/mine", auth_middleware_1.authMiddleware, productController.getMyPro
  *       404:
  *         description: Reference product not found
  */
+router.get("/count", auth_middleware_1.authMiddleware, (0, role_middleware_1.roleMiddleware)("admin"), productController.getProductCount);
 router.get("/similar/:id", productController.getSimilarProducts);
 router.get("/:id", productController.getProductById);
 /**
