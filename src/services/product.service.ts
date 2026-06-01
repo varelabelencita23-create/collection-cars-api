@@ -133,12 +133,18 @@ export const getProducts = async (filters: {
 };
 
 /**
- * Returns the total count of all active products across every seller.
- * Used by admin stats — does not filter by seller status so paused-seller
- * products are included in the platform total.
+ * Returns the total count of active products from active, non-paused sellers.
+ * Mirrors the same seller filter used by getProducts so the admin stats count
+ * matches exactly what buyers see in the home feed.
  */
 export const countActiveProducts = async (): Promise<number> => {
-  return Product.countDocuments({ isActive: true });
+  const activeSellerIds = await User.find({
+    role: { $in: VENDOR_ROLES },
+    isActive: true,
+    sellerStatus: { $ne: "paused" },
+  }).distinct("_id");
+
+  return Product.countDocuments({ isActive: true, seller: { $in: activeSellerIds } });
 };
 
 /**
