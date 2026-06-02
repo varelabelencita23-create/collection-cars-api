@@ -1,0 +1,69 @@
+# Collection Cars API
+
+Backend de Collection Cars, una aplicación orientada a la gestión de coleccionables Hot Wheels.
+
+## Tecnologías
+
+* Node.js
+* Express
+* TypeScript
+* MongoDB Atlas
+* JWT
+* Cloudinary
+* Swagger
+
+## Instalación
+
+```bash
+npm install
+```
+
+## Variables de entorno
+
+Crear un archivo `.env` tomando como referencia `.env.example`.
+
+## Ejecutar proyecto
+
+Desarrollo:
+
+```bash
+npm run dev
+```
+
+Compilar:
+
+```bash
+npm run build
+```
+
+Producción:
+
+```bash
+npm start
+```
+
+## Documentación
+
+La documentación de la API se encuentra disponible mediante Swagger.
+
+## Estructura principal
+
+```text
+src/
+├── config/
+├── controllers/
+├── middleware/
+├── models/
+├── routes/
+├── services/
+└── seed/
+```
+
+## Funcionalidades
+
+* Gestión de usuarios.
+* Gestión de vendedores.
+* Gestión de productos.
+* Gestión de marcas.
+* Sistema de favoritos.
+* Gestión de imágenes con Cloudinary.
