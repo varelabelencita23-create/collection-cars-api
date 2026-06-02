@@ -1,6 +1,5 @@
 import mongoose, { Document, Schema } from "mongoose";
 
-/** Lifecycle states of a seller request; only "pending" requests can be acted on. */
 export type RequestStatus = "pending" | "approved" | "rejected";
 
 export interface ISellerRequest extends Document {
@@ -11,15 +10,12 @@ export interface ISellerRequest extends Document {
   facebookUrl?: string;
   tiktokUrl?: string;
   idDocumentUrl: string;
-  /** Exactly 2 Cloudinary URLs; validated at the schema level. */
   productImages: string[];
   contactName: string;  
   contactEmail: string;
   contactPhone: string;
   status: RequestStatus;
-  /** Set by admin when rejecting; explains the reason to the applicant. */
   adminComment?: string;
-  /** Timestamp set when an admin approves or rejects the request. */
   reviewedAt?: Date;
   createdAt: Date;
   updatedAt: Date;

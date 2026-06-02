@@ -3,11 +3,7 @@ import User from "../models/User.model";
 import Product from "../models/Product.model";
 import { uploadToCloudinary } from "../config/cloudinary";
 
-/**
- * Validates eligibility, uploads documents to Cloudinary, and creates a seller request.
- * Also sets the user's sellerStatus to "pending".
- * @throws If the user already has a pending request, is already a seller, or required files are missing
- */
+
 export const createSellerRequest = async (
   userId: string,
   data: {
@@ -55,10 +51,7 @@ export const createSellerRequest = async (
   });
 };
 
-/**
- * Returns all seller requests, optionally filtered by status, newest first.
- * @param status - One of "pending", "approved", or "rejected"
- */
+
 export const getAllRequests = async (status?: string) => {
   const query: Record<string, unknown> = {};
   if (status) query.status = status;
@@ -67,17 +60,12 @@ export const getAllRequests = async (status?: string) => {
     .sort({ createdAt: -1 });
 };
 
-/**
- * Approves a pending seller request and upgrades the user's role to "seller".
- * @throws If the request is not found or has already been processed
- */
+
 export const approveRequest = async (requestId: string) => {
   const request = await SellerRequest.findById(requestId);
   if (!request) throw new Error("Request not found");
   if (request.status !== "pending") throw new Error("Request already processed");
 
-  // Update user FIRST so that if it fails the request stays "pending" and can be retried.
-  // findByIdAndUpdate returns null silently when the user is not found — treat that as an error.
   const updatedUser = await User.findByIdAndUpdate(
     request.user,
     {
@@ -103,10 +91,7 @@ export const approveRequest = async (requestId: string) => {
   return request;
 };
 
-/**
- * Rejects a pending seller request with an optional admin comment.
- * @throws If the request is not found or has already been processed
- */
+
 export const rejectRequest = async (requestId: string, comment?: string) => {
   const request = await SellerRequest.findById(requestId);
   if (!request) throw new Error("Request not found");
@@ -122,10 +107,7 @@ export const rejectRequest = async (requestId: string, comment?: string) => {
   return request;
 };
 
-/**
- * Pauses an approved seller: sets sellerStatus to "paused" and hides all their products.
- * @throws If the request or user is not found, not approved, or already deleted
- */
+
 export const pauseSeller = async (requestId: string) => {
   const request = await SellerRequest.findById(requestId);
   if (!request) throw new Error("Request not found");
@@ -136,7 +118,6 @@ export const pauseSeller = async (requestId: string) => {
   if (user.isActive === false) throw new Error("Seller already deleted");
 
   await User.findByIdAndUpdate(request.user, { sellerStatus: "paused" });
-  // Only hide products that are currently active — already-deleted products are untouched
   await Product.updateMany(
     { seller: request.user, isActive: true },
     { isActive: false, pausedBySystem: true }
@@ -145,10 +126,7 @@ export const pauseSeller = async (requestId: string) => {
   return { sellerStatus: "paused", isActive: true };
 };
 
-/**
- * Reactivates a paused seller: sets sellerStatus back to "approved" and shows all their products.
- * @throws If the request or user is not found, not approved, or deleted
- */
+
 export const reactivateSeller = async (requestId: string) => {
   const request = await SellerRequest.findById(requestId);
   if (!request) throw new Error("Request not found");
@@ -159,7 +137,6 @@ export const reactivateSeller = async (requestId: string) => {
   if (user.isActive === false) throw new Error("Seller is deleted");
 
   await User.findByIdAndUpdate(request.user, { sellerStatus: "approved" });
-  // Only restore products that were hidden BY the system pause, not manually deleted ones
   await Product.updateMany(
     { seller: request.user, pausedBySystem: true },
     { isActive: true, pausedBySystem: false }
@@ -168,23 +145,16 @@ export const reactivateSeller = async (requestId: string) => {
   return { sellerStatus: "approved", isActive: true };
 };
 
-/**
- * Soft-deletes a seller: sets user isActive to false and hides all their products.
- * Also removes deleted products from all users' favorites to avoid dead references.
- * @throws If the request is not found
- */
+
 export const deleteSeller = async (requestId: string) => {
   const request = await SellerRequest.findById(requestId);
   if (!request) throw new Error("Request not found");
 
-  // Collect product IDs before deactivating for favorites cleanup
   const productIds = await Product.find({ seller: request.user }).distinct("_id");
 
   await User.findByIdAndUpdate(request.user, { isActive: false });
-  // Permanent deletion — clear pausedBySystem so products stay hidden regardless
   await Product.updateMany({ seller: request.user }, { isActive: false, pausedBySystem: false });
 
-  // Remove all deleted products from favorites arrays (cleanup dead references)
   if (productIds.length > 0) {
     await User.updateMany(
       { favorites: { $in: productIds } },

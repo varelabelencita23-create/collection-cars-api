@@ -2,7 +2,6 @@ import User, { VENDOR_ROLES } from "../models/User.model";
 import Product from "../models/Product.model";
 import { uploadToCloudinary, deleteFromCloudinary } from "../config/cloudinary";
 
-/** Returns all active, non-paused sellers with public store fields + computed hasActivePromo. */
 export const getAllStores = async () => {
   const stores = await User.find({ role: { $in: VENDOR_ROLES }, isActive: true, sellerStatus: { $ne: "paused" } })
     .select("_id name avatar storeInfo createdAt")
@@ -13,12 +12,7 @@ export const getAllStores = async () => {
   }));
 };
 
-/**
- * Returns a single seller's public profile and their active products.
- * Soft-migration: sets storeInfo.startDate to now for sellers approved before
- * this field was introduced (runs only once per seller, no-op afterwards).
- * @throws If the seller is not found
- */
+
 export const getStoreById = async (storeId: string) => {
   const store = await User.findOne({
     _id: storeId,
@@ -43,12 +37,7 @@ export const getStoreById = async (storeId: string) => {
   return { store, products };
 };
 
-/**
- * Returns the seller's store-related fields (storeInfo, avatar, sellerStatus).
- * Soft-migration: sets storeInfo.startDate to now for sellers approved before
- * this field was introduced (runs only once per seller, no-op afterwards).
- * @throws If the user is not found
- */
+
 export const getMyStore = async (userId: string) => {
   const user = await User.findById(userId).select(
     "name email avatar storeInfo sellerStatus"
@@ -66,12 +55,7 @@ export const getMyStore = async (userId: string) => {
   return user;
 };
 
-/**
- * Updates the seller's storeInfo using dot-notation field merging.
- * Uploads a new banner image to Cloudinary if a file is provided.
- * Empty string values are ignored to allow partial updates.
- * @throws If the user is not found
- */
+
 export const updateMyStore = async (
   userId: string,
   data: Partial<{
@@ -111,11 +95,7 @@ export const updateMyStore = async (
 
 const PROMO_LIMIT = 10;
 
-/**
- * Sets a promotional image for a store (admin only).
- * Validates the 10-store limit. Replaces existing image if present.
- * @throws "Store not found" | "Maximum 10 stores with promo image already reached"
- */
+
 export const setStorePromoImage = async (
   storeId: string,
   imageFile: Express.Multer.File
@@ -141,10 +121,7 @@ export const setStorePromoImage = async (
   return url;
 };
 
-/**
- * Deletes the promotional image of a store (admin only).
- * @throws "Store not found" | "No promo image to delete"
- */
+
 export const deleteStorePromoImage = async (storeId: string) => {
   const store = await User.findOne({ _id: storeId, role: { $in: VENDOR_ROLES } }).select(
     "storeInfo.promoImage"

@@ -14,11 +14,7 @@ declare global {
   }
 }
 
-/**
- * Verifies the Bearer JWT in the Authorization header and attaches the
- * decoded payload (id, role) to req.user.
- * Responds 401 if the token is missing, invalid, or expired.
- */
+
 export const authMiddleware = (
   req: Request,
   res: Response,

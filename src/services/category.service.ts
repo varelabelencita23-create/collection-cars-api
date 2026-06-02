@@ -11,10 +11,7 @@ const DEFAULT_CATEGORIES = [
   "Muscle Cars",
 ];
 
-/**
- * Ensures all default categories exist in the DB.
- * Runs on server startup; idempotent.
- */
+
 export const seedCategories = async (): Promise<void> => {
   const existing = await Category.find({}).select("name");
   const existingNames = new Set(existing.map((c) => c.name));
@@ -29,19 +26,15 @@ export const seedCategories = async (): Promise<void> => {
 
   if (toInsert.length > 0) {
     await Category.insertMany(toInsert);
-    console.log(`[seed] ✅ ${toInsert.length} categoría(s) creada(s)`);
+    console.log(`[seed] ${toInsert.length} categoría(s) creada(s)`);
   }
 };
 
-/** Returns all active categories sorted by displayOrder, then alphabetically. */
 export const getCategories = async () => {
   return Category.find({ isActive: true }).sort({ displayOrder: 1, name: 1 });
 };
 
-/**
- * Bulk-updates displayOrder for a list of categories.
- * Admin-only operation.
- */
+
 export const reorderCategories = async (
   items: Array<{ _id: string; displayOrder: number }>
 ) => {

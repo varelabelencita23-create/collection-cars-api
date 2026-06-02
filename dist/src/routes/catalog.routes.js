@@ -39,11 +39,9 @@ const auth_middleware_1 = require("../middleware/auth.middleware");
 const role_middleware_1 = require("../middleware/role.middleware");
 const upload_middleware_1 = require("../middleware/upload.middleware");
 const router = (0, express_1.Router)();
-// Public routes
 router.get("/", catalogController.getCatalogs);
 router.get("/mine", auth_middleware_1.authMiddleware, catalogController.getMyCatalogs);
 router.get("/:id", catalogController.getCatalogById);
-// Protected routes — seller or admin only
 router.post("/", auth_middleware_1.authMiddleware, role_middleware_1.sellerOrAdminMiddleware, upload_middleware_1.uploadSingle.single("banner"), catalogController.createCatalog);
 router.put("/:id", auth_middleware_1.authMiddleware, role_middleware_1.sellerOrAdminMiddleware, upload_middleware_1.uploadSingle.single("banner"), catalogController.updateCatalog);
 router.delete("/:id", auth_middleware_1.authMiddleware, role_middleware_1.sellerOrAdminMiddleware, catalogController.deleteCatalog);

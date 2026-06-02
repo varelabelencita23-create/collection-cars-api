@@ -8,9 +8,6 @@ const multer_1 = __importDefault(require("multer"));
 const mongoose_1 = require("mongoose");
 const jsonwebtoken_1 = require("jsonwebtoken");
 const isDev = process.env.NODE_ENV !== "production";
-/**
- * 404 handler — must be registered after all routes.
- */
 const notFoundHandler = (req, res) => {
     res.status(404).json({
         success: false,
@@ -19,20 +16,14 @@ const notFoundHandler = (req, res) => {
 };
 exports.notFoundHandler = notFoundHandler;
 /**
- * Global error handler — must be registered last in app.ts (4 params so Express
- * recognises it as an error-handling middleware).
- *
- * Handles:
+ * IMPORTANTE:
  *  - Mongoose CastError      → 400
  *  - Mongoose ValidationError → 400
  *  - Mongoose duplicate key   → 409
  *  - JWT invalid/expired      → 401
- *  - Generic / unknown        → 500 (or err.statusCode if present)
- *
- * Stack trace is only included when NODE_ENV !== 'production'.
+ *  - Generic / unknown        → 500
  */
 const errorHandler = (err, _req, res, _next) => {
-    // Mongoose: invalid ObjectId or type cast failure
     if (err instanceof mongoose_1.Error.CastError) {
         res.status(400).json({
             success: false,
@@ -41,7 +32,6 @@ const errorHandler = (err, _req, res, _next) => {
         });
         return;
     }
-    // Mongoose: schema validation failure
     if (err instanceof mongoose_1.Error.ValidationError) {
         const message = Object.values(err.errors)
             .map((e) => e.message)
@@ -53,7 +43,6 @@ const errorHandler = (err, _req, res, _next) => {
         });
         return;
     }
-    // Mongoose: duplicate key (e.g. unique email)
     if (err?.code === 11000) {
         const keyValue = err?.keyValue;
         const field = keyValue ? Object.keys(keyValue)[0] : "field";
@@ -64,7 +53,6 @@ const errorHandler = (err, _req, res, _next) => {
         });
         return;
     }
-    // Multer: file upload constraint violation
     if (err instanceof multer_1.default.MulterError) {
         const messages = {
             LIMIT_FILE_SIZE: "La imagen supera el límite de 5MB",
@@ -77,12 +65,10 @@ const errorHandler = (err, _req, res, _next) => {
         });
         return;
     }
-    // Multer: invalid file type (thrown from fileFilter)
     if (err instanceof Error && err.message === "Only image files are allowed") {
         res.status(400).json({ success: false, message: err.message });
         return;
     }
-    // JWT: token expired
     if (err instanceof jsonwebtoken_1.TokenExpiredError) {
         res.status(401).json({
             success: false,
@@ -91,7 +77,6 @@ const errorHandler = (err, _req, res, _next) => {
         });
         return;
     }
-    // JWT: malformed or invalid signature
     if (err instanceof jsonwebtoken_1.JsonWebTokenError) {
         res.status(401).json({
             success: false,
@@ -100,7 +85,6 @@ const errorHandler = (err, _req, res, _next) => {
         });
         return;
     }
-    // Generic error — use err.statusCode if available, otherwise 500
     const statusCode = err?.statusCode ?? 500;
     const message = err instanceof Error ? err.message : "An unexpected error occurred";
     res.status(statusCode).json({

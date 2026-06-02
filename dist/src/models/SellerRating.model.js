@@ -56,7 +56,6 @@ const sellerRatingSchema = new mongoose_1.Schema({
         },
     },
 }, { timestamps: true });
-// One rating per user per seller
 sellerRatingSchema.index({ seller: 1, rater: 1 }, { unique: true });
 exports.default = mongoose_1.default.model("SellerRating", sellerRatingSchema);
 //# sourceMappingURL=SellerRating.model.js.map

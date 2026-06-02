@@ -30,12 +30,6 @@ export const uploadToCloudinary = (buffer: Buffer, folder: string): Promise<stri
   });
 };
 
-/**
- * Extracts the Cloudinary public_id from a secure URL so it can be deleted.
- * Returns null if the URL is not a Cloudinary URL (e.g. a Google avatar).
- * Example: "https://res.cloudinary.com/demo/image/upload/v123/avatars/abc.jpg"
- *          → "avatars/abc"
- */
 export const getCloudinaryPublicId = (url: string): string | null => {
   if (!url.includes("res.cloudinary.com")) return null;
   const parts = url.split("/upload/");
@@ -44,7 +38,6 @@ export const getCloudinaryPublicId = (url: string): string | null => {
   return withoutVersion.replace(/\.[^/.]+$/, "");
 };
 
-/** Deletes an image from Cloudinary by its secure_url. No-op for non-Cloudinary URLs. */
 export const deleteFromCloudinary = async (url: string): Promise<void> => {
   const publicId = getCloudinaryPublicId(url);
   if (publicId) await cloudinary.uploader.destroy(publicId);

@@ -3,7 +3,6 @@ import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
 import swaggerUi from "swagger-ui-express";
-
 import authRoutes from "./routes/auth.routes";
 import brandRoutes from "./routes/brand.routes";
 import productRoutes from "./routes/product.routes";
@@ -37,7 +36,6 @@ app.use(
             .map((o) => o.trim())
             .filter(Boolean);
 
-          // Requests with no Origin header (native mobile apps) are always allowed
           if (!incomingOrigin || allowedOrigins.includes(incomingOrigin)) {
             callback(null, true);
           } else {
@@ -49,7 +47,6 @@ app.use(
     credentials: false,
   })
 );
-// contentSecurityPolicy disabled so swagger UI inline scripts are not blocked
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(morgan("dev"));
 app.use(express.json());
@@ -74,10 +71,8 @@ app.use("/api/suggestions", suggestionRoutes);
 app.use("/api/catalogs", catalogRoutes);
 app.use("/api/categories", categoryRoutes);
 
-// 404 — must come after all routes
 app.use(notFoundHandler);
 
-// Global error handler — must be last
 app.use(errorHandler);
 
 export default app;

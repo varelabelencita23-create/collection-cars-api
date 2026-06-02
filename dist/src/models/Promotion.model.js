@@ -29,9 +29,7 @@ const promotionSchema = new mongoose_1.Schema({
         required: false,
     },
 }, { timestamps: true });
-// Public feed: filter active promotions by type
 promotionSchema.index({ type: 1, isActive: 1 });
-// Cascade delete when a seller is removed: find all their promotions
 promotionSchema.index({ linkedStoreId: 1 });
 exports.default = (0, mongoose_1.model)("Promotion", promotionSchema);
 //# sourceMappingURL=Promotion.model.js.map

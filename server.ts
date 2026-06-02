@@ -9,7 +9,6 @@ import User from "./src/models/User.model";
 
 const PORT = process.env.PORT || 3000;
 
-// Trust first proxy (Railway, Render, etc.) so express-rate-limit sees the real client IP
 app.set("trust proxy", 1);
 
 const ROUTES = [
@@ -77,24 +76,22 @@ const start = async () => {
   await connectDB();
   connectCloudinary();
 
-  // Migrate: grant isVerified = true to all users created before email verification was introduced.
   const migrated = await User.updateMany(
     { isVerified: { $exists: false } },
     { $set: { isVerified: true } }
   );
   if (migrated.modifiedCount > 0) {
-    console.log(`[migration] ✅ ${migrated.modifiedCount} usuarios existentes marcados como verificados.`);
+    console.log(`[migration] ${migrated.modifiedCount} usuarios existentes marcados como verificados.`);
   }
 
-  // In dev mode (EMAIL_VERIFICATION_REQUIRED=false): unblock any users stuck with isVerified=false
-  // so they can login immediately without needing the OTP flow.
+  
   if (process.env.EMAIL_VERIFICATION_REQUIRED === "false") {
     const deblocked = await User.updateMany(
       { isVerified: false },
       { $set: { isVerified: true } }
     );
     if (deblocked.modifiedCount > 0) {
-      console.log(`[DEV] ✅ ${deblocked.modifiedCount} usuarios con isVerified=false desbloqueados para login.`);
+      console.log(`[DEV]  ${deblocked.modifiedCount} usuarios con isVerified=false desbloqueados para login.`);
     }
   }
 

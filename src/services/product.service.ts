@@ -5,27 +5,14 @@ import User, { VENDOR_ROLES } from "../models/User.model";
 import { uploadToCloudinary, deleteFromCloudinary } from "../config/cloudinary";
 import { getOthersBrandId } from "./brand.service";
 
-/**
- * Validates that the given brand ID exists and is active.
- * Falls back to the "Otros" system brand if the brand is missing or inactive.
- */
+
 const resolveValidBrandId = async (brandId: string): Promise<string> => {
   const brand = await Brand.findById(brandId).select("_id isActive");
   if (brand && brand.isActive) return brandId;
   return getOthersBrandId();
 };
 
-/**
- * Returns a paginated list of active products in random order for equal seller exposure.
- * Products from the last 7 days always surface first (recency bucket 0).
- * @param filters.brand - Filter by brand ObjectId
- * @param filters.seller - Filter by seller ObjectId
- * @param filters.search - Case-insensitive partial match on title
- * @param filters.model - Exact match on model field
- * @param filters.minRating - Only include products from sellers with at least this average rating
- * @param filters.page - Page number (default 1)
- * @param filters.limit - Results per page (default 12)
- */
+
 export const getProducts = async (filters: {
   brand?: string;
   seller?: string;
@@ -39,14 +26,12 @@ export const getProducts = async (filters: {
   const { brand, seller, search, model, category, minRating, page = 1, limit = 20 } = filters;
   const query: Record<string, unknown> = { isActive: true };
 
-  // aggregate() does not auto-cast strings to ObjectId — convert explicitly
   if (brand) query.brand = new Types.ObjectId(brand);
   if (search) query.title = { $regex: search, $options: "i" };
   if (model) query.model = model;
   if (category) query.category = category;
 
-  // Only show products from active, non-paused vendors (sellers and admins).
-  // Admins share the product feed with sellers; their sellerStatus defaults to "none" (not paused).
+  
   const sellerFilter: Record<string, unknown> = {
     role: { $in: VENDOR_ROLES },
     isActive: true,
@@ -57,7 +42,6 @@ export const getProducts = async (filters: {
   const activeSellerIds = await User.find(sellerFilter).distinct("_id");
 
   if (seller) {
-    // Store page: skip entirely if seller is paused or deleted
     const isActive = activeSellerIds.some((id) => id.toString() === seller);
     if (!isActive) return { products: [], total: 0, page, pages: 0 };
     query.seller = new Types.ObjectId(seller);
@@ -65,7 +49,6 @@ export const getProducts = async (filters: {
     query.seller = { $in: activeSellerIds };
   }
 
-  // Matches the 72-hour window used by the frontend isNewProduct() utility.
   const seventyTwoHoursAgo = new Date(Date.now() - 72 * 60 * 60 * 1000);
 
   const [total, products] = await Promise.all([
@@ -87,11 +70,8 @@ export const getProducts = async (filters: {
         $addFields: {
           seller: { $arrayElemAt: ["$sellerData", 0] },
 
-          // Random seed assigned per document per request — gives all sellers equal exposure.
           _randomSeed: { $rand: {} },
 
-          // Recency bucket: 0 = last 72 h (shows "Nuevo" badge in app), 1 = everything else.
-          // Keeps the "new" group at the top of the feed, matching the frontend isNewProduct() window.
           _recencyBucket: {
             $cond: {
               if: { $gte: ["$createdAt", seventyTwoHoursAgo] },
@@ -101,8 +81,6 @@ export const getProducts = async (filters: {
           },
         },
       },
-      // Store view: sort by seller-defined display order, then by creation date.
-      // Global catalog: random within each recency bucket for equal seller exposure.
       {
         $sort: (seller
           ? { displayOrder: 1, createdAt: -1 }
@@ -132,11 +110,7 @@ export const getProducts = async (filters: {
   return { products, total, page, pages: Math.ceil(total / limit) };
 };
 
-/**
- * Returns the total count of active products from active, non-paused sellers.
- * Mirrors the same seller filter used by getProducts so the admin stats count
- * matches exactly what buyers see in the home feed.
- */
+
 export const countActiveProducts = async (): Promise<number> => {
   const activeSellerIds = await User.find({
     role: { $in: VENDOR_ROLES },
@@ -147,12 +121,7 @@ export const countActiveProducts = async (): Promise<number> => {
   return Product.countDocuments({ isActive: true, seller: { $in: activeSellerIds } });
 };
 
-/**
- * Returns up to 6 active products similar to the given product.
- * Similarity criteria: same brand (required) + same category (when present),
- * excluding the product itself. Only includes products from active, non-paused vendors.
- * @throws If the reference product is not found or inactive
- */
+
 export const getSimilarProducts = async (id: string) => {
   const product = await Product.findById(id);
   if (!product || !product.isActive) throw new Error("Product not found");
@@ -178,12 +147,7 @@ export const getSimilarProducts = async (id: string) => {
     .sort({ createdAt: -1 });
 };
 
-/**
- * Returns all non-deleted products belonging to the authenticated user.
- * Includes system-paused products (isActive=false, pausedBySystem=true) so sellers
- * can see which products are temporarily hidden by admin action.
- * Excludes explicitly deleted products (isActive=false, pausedBySystem=false).
- */
+
 export const getMyProducts = async (userId: string) => {
   return Product.find({
     seller: userId,
@@ -193,12 +157,7 @@ export const getMyProducts = async (userId: string) => {
     .sort({ displayOrder: 1, createdAt: -1 });
 };
 
-/**
- * Returns a single active product with populated brand and seller fields.
- * Also verifies the seller is active and not paused — prevents returning
- * products from deleted or suspended vendors when fetched directly by ID.
- * @throws If the product is not found, inactive, or its seller is unavailable
- */
+
 export const getProductById = async (id: string) => {
   const raw = await Product.findOne({ _id: id, isActive: true }).select("seller");
   if (!raw) throw new Error("Product not found");
@@ -216,12 +175,7 @@ export const getProductById = async (id: string) => {
     .populate("seller", "name storeInfo phone");
 };
 
-/**
- * Uploads images to Cloudinary and creates a new product.
- * @param files - Multer files; between 1 and 3 images required
- * @param sellerId - ObjectId of the authenticated seller
- * @throws If no images are provided or more than 3 are uploaded
- */
+
 export const createProduct = async (
   data: {
     title: string;
@@ -247,11 +201,7 @@ export const createProduct = async (
   return Product.create({ ...data, brand: resolvedBrand, images, seller: sellerId });
 };
 
-/**
- * Updates a product's fields. Sellers can only edit their own products; admins can edit any.
- * Replaces all images if new files are provided.
- * @throws If the product is not found, the user is forbidden, or too many images are given
- */
+
 export const updateProduct = async (
   id: string,
   data: Partial<{
@@ -268,9 +218,7 @@ export const updateProduct = async (
   files: Express.Multer.File[],
   userId: string,
   userRole: string,
-  /** Cloudinary URLs from the existing product that the client wants to keep.
-   *  When provided, only these URLs survive; any URL not in the list is deleted
-   *  from Cloudinary. When undefined, existing images are left untouched. */
+  
   keptImages?: string[]
 ) => {
   const product = await Product.findById(id);
@@ -289,7 +237,6 @@ export const updateProduct = async (
   const hasImageUpdate = hasNewFiles || keptImages !== undefined;
 
   if (hasImageUpdate) {
-    // Kept images: explicit list if provided, otherwise all current images stay
     const kept = keptImages ?? [...(product.images ?? [])];
 
     const newCount = hasNewFiles ? files.length : 0;
@@ -298,13 +245,11 @@ export const updateProduct = async (
     if (totalCount === 0) throw new Error("El producto debe tener al menos 1 imagen");
     if (totalCount > 3) throw new Error("Máximo 3 fotos por producto");
 
-    // Only delete from Cloudinary the URLs explicitly dropped by the client
     const removedUrls = (product.images ?? []).filter((url) => !kept.includes(url));
     if (removedUrls.length > 0) {
       await Promise.all(removedUrls.map((url) => deleteFromCloudinary(url)));
     }
 
-    // Upload new files and append them after the kept images
     const uploadedUrls = hasNewFiles
       ? await Promise.all(files.map((f) => uploadToCloudinary(f.buffer, "products")))
       : [];
@@ -315,11 +260,7 @@ export const updateProduct = async (
   return Product.findByIdAndUpdate(id, update, { new: true, runValidators: true });
 };
 
-/**
- * Bulk-updates displayOrder for a list of products.
- * Sellers can only reorder their own products; admins can reorder any.
- * @throws If any product doesn't belong to the requesting seller
- */
+
 export const reorderProducts = async (
   userId: string,
   userRole: string,
@@ -345,11 +286,7 @@ export const reorderProducts = async (
   );
 };
 
-/**
- * Soft-deletes a product by setting isActive to false.
- * Sellers can only delete their own products; admins can delete any.
- * @throws If the product is not found or the user is forbidden
- */
+
 export const deleteProduct = async (
   id: string,
   userId: string,
@@ -362,10 +299,8 @@ export const deleteProduct = async (
   }
 
   product.isActive = false;
-  product.pausedBySystem = false; // Explicit delete — must not be resurrected on seller reactivation
-  await product.save();
+  product.pausedBySystem = false; 
 
-  // Remove from all favorites arrays — avoids accumulating dead references
   await User.updateMany(
     { favorites: product._id },
     { $pull: { favorites: product._id } }

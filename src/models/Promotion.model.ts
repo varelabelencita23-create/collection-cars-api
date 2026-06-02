@@ -45,10 +45,8 @@ const promotionSchema = new Schema<IPromotion>(
   { timestamps: true }
 );
 
-// Public feed: filter active promotions by type
 promotionSchema.index({ type: 1, isActive: 1 });
 
-// Cascade delete when a seller is removed: find all their promotions
 promotionSchema.index({ linkedStoreId: 1 });
 
 export default model<IPromotion>("Promotion", promotionSchema);

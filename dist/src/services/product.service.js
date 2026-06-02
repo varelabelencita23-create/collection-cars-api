@@ -159,7 +159,6 @@ const getProducts = async (filters) => {
 };
 exports.getProducts = getProducts;
 /**
- * Returns the total count of all active products across every seller.
  * Returns the total count of active products from active, non-paused sellers.
  * Mirrors the same seller filter used by getProducts so the admin stats count
  * matches exactly what buyers see in the home feed.

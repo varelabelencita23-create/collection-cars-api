@@ -35,11 +35,6 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.VENDOR_ROLES = void 0;
 const mongoose_1 = __importStar(require("mongoose"));
-/**
- * Roles that act as public vendors — they can own products, have a public store,
- * and appear in the home feed. Admin inherits all seller capabilities plus extra permissions.
- * Use this in MongoDB queries instead of hardcoding role: "seller".
- */
 exports.VENDOR_ROLES = ["seller", "admin"];
 const storeInfoSchema = new mongoose_1.Schema({
     storeName: { type: String, trim: true },
@@ -118,17 +113,11 @@ const userSchema = new mongoose_1.Schema({
     resetPasswordToken: { type: String, select: false },
     resetPasswordExpires: { type: Date, select: false },
     resetOtpAttempts: { type: Number, default: 0 },
-    // ── Login brute-force protection ──────────────────────────────────────────
-    // Both fields are hidden from normal selects to avoid leaking lockout state.
     failedLoginAttempts: { type: Number, default: 0, select: false },
     failedLoginLockUntil: { type: Date, default: null, select: false },
 }, { timestamps: true });
-// ─── Indexes ──────────────────────────────────────────────────────────────────
-// Active seller lookup used on every getProducts() call
 userSchema.index({ role: 1, isActive: 1, sellerStatus: 1 });
-// Password reset: find user by token expiry (cleanup queries + fast lookup)
 userSchema.index({ resetPasswordExpires: 1 }, { sparse: true });
-// Email verification: TTL-style cleanup queries
 userSchema.index({ verificationCodeExpires: 1 }, { sparse: true });
 exports.default = mongoose_1.default.model("User", userSchema);
 //# sourceMappingURL=User.model.js.map

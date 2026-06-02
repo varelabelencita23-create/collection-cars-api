@@ -10,14 +10,12 @@ const POPULATE_STORE = {
   select: "storeInfo.storeName storeInfo.bannerImage storeInfo.whatsappNumber storeInfo.startDate",
 };
 
-/** Returns all active promotions sorted by order ascending (for public/home use). */
 export const getPromotions = async () => {
   return Promotion.find({ isActive: true })
     .sort({ order: 1 })
     .populate(POPULATE_STORE);
 };
 
-/** Returns ALL promotions (active and inactive) for admin management. */
 export const getAllPromotions = async (type?: string) => {
   const query: Record<string, unknown> = {};
   if (type) query.type = type;
@@ -26,10 +24,7 @@ export const getAllPromotions = async (type?: string) => {
     .populate(POPULATE_STORE);
 };
 
-/**
- * Uploads the image to Cloudinary and creates a promotion.
- * @throws If the type-specific active limit is reached or no image is provided
- */
+
 export const createPromotion = async (
   data: { type: PromotionType; order?: number; linkedStoreId?: string; isDefault?: boolean },
   imageFile: Express.Multer.File
@@ -57,11 +52,7 @@ export const createPromotion = async (
   return Promotion.findById(created._id).populate(POPULATE_STORE);
 };
 
-/**
- * Updates isActive and/or order for a promotion.
- * If re-activating, checks the 4-promotion limit first.
- * @throws If the promotion is not found or the active limit would be exceeded
- */
+
 export const updatePromotion = async (
   id: string,
   data: { isActive?: boolean; order?: number; isDefault?: boolean }
@@ -82,17 +73,13 @@ export const updatePromotion = async (
   return Promotion.findByIdAndUpdate(id, data, { new: true, runValidators: true });
 };
 
-/** Returns active promotions linked to a specific store (for public store pages). */
 export const getPromotionsByStore = async (storeId: string) => {
   return Promotion.find({ linkedStoreId: storeId, isActive: true })
     .sort({ order: 1 })
     .populate(POPULATE_STORE);
 };
 
-/**
- * Deletes all promotions linked to a store (by linkedStoreId), including their Cloudinary images.
- * Returns the count of deleted promotions.
- */
+
 export const deletePromotionsByStore = async (storeId: string): Promise<number> => {
   const promotions = await Promotion.find({ linkedStoreId: storeId });
   for (const promo of promotions) {
@@ -102,10 +89,7 @@ export const deletePromotionsByStore = async (storeId: string): Promise<number> 
   return promotions.length;
 };
 
-/**
- * Deletes the image from Cloudinary and removes the promotion document.
- * @throws If the promotion is not found
- */
+
 export const deletePromotion = async (id: string) => {
   const promotion = await Promotion.findById(id);
   if (!promotion) throw new Error("Promotion not found");

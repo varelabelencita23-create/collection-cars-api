@@ -4,14 +4,8 @@ export interface IBrand extends Document {
   name: string;
   iconUrl?: string;
   promoImageUrl?: string;
-  /** Controls display order in listings; lower values appear first. */
   order: number;
-  /** Soft-delete flag; inactive brands are excluded from public queries. */
   isActive: boolean;
-  /**
-   * True only for the "Otros" fallback brand. Protected from deletion and name changes.
-   * Products with unknown or deleted brands are automatically reassigned here.
-   */
   isSystemBrand: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -43,7 +37,6 @@ const brandSchema = new Schema<IBrand>(
   { timestamps: true }
 );
 
-// getAllBrands(): always filtered by isActive, ordered by order field
 brandSchema.index({ isActive: 1, order: 1 });
 
 export default mongoose.model<IBrand>("Brand", brandSchema);

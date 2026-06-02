@@ -34,7 +34,6 @@ const sellerRatingSchema = new Schema<ISellerRating>(
   { timestamps: true }
 );
 
-// One rating per user per seller
 sellerRatingSchema.index({ seller: 1, rater: 1 }, { unique: true });
 
 export default mongoose.model<ISellerRating>("SellerRating", sellerRatingSchema);

@@ -1,26 +1,15 @@
 import { Resend } from "resend";
 
-// ─── Configuration check ───────────────────────────────────────────────────────
 
-/** Returns true only when RESEND_API_KEY is present and is not the placeholder value. */
 export const isEmailConfigured = (): boolean => {
   const key = process.env.RESEND_API_KEY;
   return !!key && key !== "re_TU_API_KEY_AQUI" && key.length > 20;
 };
 
-// TEMP DEV MODE - EMAIL BYPASS
-/**
- * Returns false when EMAIL_VERIFICATION_REQUIRED is explicitly set to "false".
- * In that case the registration flow skips OTP entirely and marks users as
- * verified immediately. Set to "true" (or leave unset) for production behavior.
- */
 export const isEmailVerificationRequired = (): boolean =>
   process.env.EMAIL_VERIFICATION_REQUIRED !== "false";
 
-/**
- * Throws a user-facing error if the email service is not configured.
- * Call this before any operation that requires sending an email.
- */
+
 export const validateEmailConfig = (): void => {
   if (!isEmailConfigured()) {
     throw new Error(
@@ -29,13 +18,12 @@ export const validateEmailConfig = (): void => {
   }
 };
 
-/** Logs startup diagnostics — called once from server.ts. */
 export const checkEmailConfigOnStartup = (): void => {
   if (!process.env.RESEND_API_KEY) {
     console.warn(
-      "[Resend] ⚠  RESEND_API_KEY no está definido.\n" +
-        "          El envío de emails estará deshabilitado.\n" +
-        "          En Railway: Settings → Variables → RESEND_API_KEY"
+      "[Resend] RESEND_API_KEY no está definido.\n" +
+        "       El envío de emails estará deshabilitado.\n" +
+        "       En Railway: Settings → Variables → RESEND_API_KEY"
     );
     return;
   }
@@ -43,27 +31,19 @@ export const checkEmailConfigOnStartup = (): void => {
   console.info(`[Resend] ℹ  Configurado — from=${from}`);
 };
 
-/**
- * Verifica la config de Resend al iniciar el servidor.
- * Con Resend no hay conexión TCP que verificar; solo logeamos el estado.
- */
+
 export const verifyEmailTransport = async (): Promise<void> => {
   if (!isEmailConfigured()) return;
-  console.info("[Resend] ✅ API Key presente — emails habilitados.");
+  console.info("[Resend] API Key presente — emails habilitados.");
 };
 
-// ─── Resend client ─────────────────────────────────────────────────────────────
 
 const getClient = (): Resend => new Resend(process.env.RESEND_API_KEY);
 
 const getFrom = (): string =>
   process.env.EMAIL_FROM ?? "Cars Collections <onboarding@resend.dev>";
 
-// ─── Email senders ─────────────────────────────────────────────────────────────
 
-/**
- * Sends the 6-digit account-verification code to the given email address.
- */
 export const sendVerificationEmail = async (
   to: string,
   code: string
@@ -79,16 +59,14 @@ export const sendVerificationEmail = async (
   });
 
   if (error) {
-    console.error(`[Resend] ❌ Error al enviar verificación a ${to}:`, error);
+    console.error(`[Resend] Error al enviar verificación a ${to}:`, error);
     throw new Error("No se pudo enviar el email de verificación. Intentá más tarde.");
   }
 
-  console.info(`[Resend] ✅ Email de verificación enviado a ${to}`);
+  console.info(`[Resend] Email de verificación enviado a ${to}`);
 };
 
-/**
- * Sends the 6-digit password-reset code to the given email address.
- */
+
 export const sendPasswordResetEmail = async (
   to: string,
   code: string
@@ -104,14 +82,13 @@ export const sendPasswordResetEmail = async (
   });
 
   if (error) {
-    console.error(`[Resend] ❌ Error al enviar recuperación a ${to}:`, error);
+    console.error(`[Resend] Error al enviar recuperación a ${to}:`, error);
     throw new Error("No se pudo enviar el email. Intentá más tarde.");
   }
 
-  console.info(`[Resend] ✅ Email de recuperación enviado a ${to}`);
+  console.info(`[Resend] Email de recuperación enviado a ${to}`);
 };
 
-// ─── HTML templates ────────────────────────────────────────────────────────────
 
 function buildVerificationEmailHtml(code: string): string {
   const digits = code.split("").join(" ");
@@ -150,7 +127,7 @@ function buildVerificationEmailHtml(code: string): string {
                 </tr>
               </table>
               <p style="margin:24px 0 0;font-size:13px;color:#8AAAA0;text-align:center;">
-                ⏱ Este código expira en <strong>15 minutos</strong>.
+                Este código expira en <strong>15 minutos</strong>.
               </p>
             </td>
           </tr>

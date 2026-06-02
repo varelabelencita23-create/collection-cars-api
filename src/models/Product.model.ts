@@ -19,24 +19,12 @@ export interface IProduct {
   category?: ProductCategory;
   price: number;
   stock: number;
-  /** Between 1 and 3 Cloudinary URLs; validated at the schema level. */
   images: string[];
   brand: Types.ObjectId;
   seller: Types.ObjectId;
   condition?: "nuevo" | "sin_uso" | "usado";
-  /** Soft-delete flag; inactive products are excluded from public queries. */
   isActive: boolean;
-  /**
-   * Set to true only when an admin pauses the seller — distinguishes system-hidden
-   * products from ones the seller deleted manually.
-   * Cleared on reactivation or when the seller explicitly deletes the product.
-   */
   pausedBySystem: boolean;
-  /**
-   * User-defined display position. Lower values appear first.
-   * Sellers and admins set this via the reorder endpoint.
-   * Defaults to 0; ties broken by createdAt DESC.
-   */
   displayOrder: number;
 }
 
@@ -106,21 +94,15 @@ const productSchema = new Schema<IProduct>(
   { timestamps: true }
 );
 
-// ─── Indexes ──────────────────────────────────────────────────────────────────
 
-// Home feed: isActive equality, then seller $in filter, then createdAt for sort
 productSchema.index({ isActive: 1, seller: 1, createdAt: -1 });
 
-// Brand filter in getProducts()
 productSchema.index({ isActive: 1, brand: 1 });
 
-// getMyProducts() — all products for a seller, newest first
 productSchema.index({ seller: 1, createdAt: -1 });
 
-// pause/reactivate: find only system-paused products to restore
 productSchema.index({ seller: 1, pausedBySystem: 1 });
 
-// store view / my-products: ordered by seller-defined position
 productSchema.index({ seller: 1, displayOrder: 1, createdAt: -1 });
 
 export default model<IProduct>("Product", productSchema);

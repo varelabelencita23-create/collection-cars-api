@@ -38,18 +38,7 @@ const categoryController = __importStar(require("../controllers/category.control
 const auth_middleware_1 = require("../middleware/auth.middleware");
 const role_middleware_1 = require("../middleware/role.middleware");
 const router = (0, express_1.Router)();
-/**
- * GET /api/categories
- * Returns all active categories ordered by displayOrder.
- * Public — used for filter chips in product browsing.
- */
 router.get("/", categoryController.getCategories);
-/**
- * PATCH /api/categories/reorder
- * Bulk-updates displayOrder for a list of categories.
- * Body: { items: [{ _id: string, displayOrder: number }] }
- * Admin only.
- */
 router.patch("/reorder", auth_middleware_1.authMiddleware, (0, role_middleware_1.roleMiddleware)("admin"), categoryController.reorderCategories);
 exports.default = router;
 //# sourceMappingURL=category.routes.js.map

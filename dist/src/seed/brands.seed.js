@@ -30,10 +30,6 @@ const seedBrands = async () => {
     console.log(`[Seed] Inserted ${docs.length} brands`);
 };
 exports.seedBrands = seedBrands;
-/**
- * Idempotent: ensures the "Otros" fallback brand exists with isSystemBrand: true.
- * Called on every server start. Used as cascade target when any other brand is deleted.
- */
 const ensureOthersBrand = async () => {
     const existing = await Brand_model_1.default.findOne({ isSystemBrand: true });
     if (existing)

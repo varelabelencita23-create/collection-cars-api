@@ -56,7 +56,6 @@ const brandSchema = new mongoose_1.Schema({
         default: false,
     },
 }, { timestamps: true });
-// getAllBrands(): always filtered by isActive, ordered by order field
 brandSchema.index({ isActive: 1, order: 1 });
 exports.default = mongoose_1.default.model("Brand", brandSchema);
 //# sourceMappingURL=Brand.model.js.map

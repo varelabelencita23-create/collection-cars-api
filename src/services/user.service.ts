@@ -15,19 +15,12 @@ export const getAdmins = async () => {
   );
 };
 
-/**
- * Returns the total count of registered buyers directly from MongoDB.
- * Uses countDocuments for maximum efficiency â€” no documents are loaded.
- */
+
 export const getBuyerCount = async (): Promise<number> => {
   return User.countDocuments({ role: "buyer" });
 };
 
-/**
- * Toggles isActive for any user (buyer, seller, or admin).
- * For sellers, also syncs sellerStatus: "paused" when suspending, "approved" when reactivating,
- * so that getAllStores and getProducts filters remain consistent.
- */
+
 export const toggleSuspend = async (id: string) => {
   const user = await User.findById(id);
   if (!user) throw new Error("User not found");
@@ -44,11 +37,7 @@ export const toggleSuspend = async (id: string) => {
   return updated;
 };
 
-/**
- * Pauses an active seller: sets sellerStatus to "paused" and isActive to false.
- * The frontend should use sellerStatus === "paused" to show an account-paused message.
- * @throws If the user is not found or is not a seller
- */
+
 export const pauseSeller = async (id: string) => {
   const user = await User.findById(id);
   if (!user) throw new Error("User not found");
@@ -61,10 +50,7 @@ export const pauseSeller = async (id: string) => {
   ).select("-password");
 };
 
-/**
- * Reactivates a paused seller: restores sellerStatus to "approved" and isActive to true.
- * @throws If the user is not found or their sellerStatus is not "paused"
- */
+
 export const reactivateSeller = async (id: string) => {
   const user = await User.findById(id);
   if (!user) throw new Error("User not found");
@@ -77,12 +63,7 @@ export const reactivateSeller = async (id: string) => {
   ).select("-password");
 };
 
-/**
- * Soft-deletes a user: sets isActive to false and, if a seller, sets sellerStatus to "paused"
- * so their store and products are hidden immediately.
- * Cascades to products for vendor accounts so products can't be fetched directly by ID.
- * @throws If the user is not found
- */
+
 export const deleteUser = async (id: string) => {
   const user = await User.findById(id);
   if (!user) throw new Error("User not found");
@@ -93,7 +74,6 @@ export const deleteUser = async (id: string) => {
   const updated = await User.findByIdAndUpdate(id, update, { new: true }).select("-password");
   if (!updated) throw new Error("User not found");
 
-  // Cascade: soft-delete all products owned by this vendor so they can't be fetched individually
   if (user.role === "seller" || user.role === "admin") {
     await Product.updateMany(
       { seller: id, isActive: true },
@@ -104,11 +84,7 @@ export const deleteUser = async (id: string) => {
   return updated;
 };
 
-/**
- * Degrades a seller back to buyer: clears role, sellerStatus, and storeInfo.
- * The user keeps their account and purchase history but loses seller privileges.
- * @throws If the user is not found or is not a seller
- */
+
 export const degradeSeller = async (id: string) => {
   const user = await User.findById(id);
   if (!user) throw new Error("User not found");
@@ -124,12 +100,7 @@ export const degradeSeller = async (id: string) => {
   ).select("-password");
 };
 
-/**
- * Updates the authenticated user's profile fields.
- * Accepts name, email, phone, whatsappNumber (storeInfo.whatsappNumber), and avatar.
- * Deletes the previous Cloudinary avatar before uploading the new one.
- * Uses dot-notation $set to update storeInfo subdoc without clobbering other fields.
- */
+
 export const updateProfile = async (
   userId: string,
   data: { name?: string; phone?: string; email?: string; whatsappNumber?: string; removeAvatar?: boolean },

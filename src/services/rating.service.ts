@@ -2,10 +2,7 @@ import { Types } from "mongoose";
 import SellerRating from "../models/SellerRating.model";
 import User, { VENDOR_ROLES } from "../models/User.model";
 
-/**
- * Submits a rating for a seller and recalculates their average.
- * @throws If the seller doesn't exist, the rater is the seller themselves, or a duplicate rating is attempted
- */
+
 export const createRating = async (
   sellerId: string,
   raterId: string,
@@ -35,7 +32,6 @@ export const createRating = async (
     throw err;
   }
 
-  // Recalculate from all existing ratings to avoid floating-point drift
   const [agg] = await SellerRating.aggregate([
     { $match: { seller: new Types.ObjectId(sellerId) } },
     { $group: { _id: null, avg: { $avg: "$rating" }, count: { $sum: 1 } } },
@@ -52,10 +48,7 @@ export const createRating = async (
   return { averageRating: Math.round(avg * 10) / 10, totalReviews: count };
 };
 
-/**
- * Returns the rating summary for a seller.
- * @throws If the seller is not found or is inactive
- */
+
 export const getSellerRating = async (sellerId: string) => {
   const seller = await User.findOne({
     _id: sellerId,

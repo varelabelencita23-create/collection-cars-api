@@ -11,7 +11,6 @@ import {
   sendVerificationEmail,
 } from "../config/email";
 
-// ─── Constants ────────────────────────────────────────────────────────────────
 
 const VERIFICATION_CODE_TTL_MS = 15 * 60 * 1000; // 15 min
 const VERIFICATION_RESEND_COOLDOWN_MS = 60 * 1000; // 60 s
@@ -20,25 +19,18 @@ const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const MAX_RESET_OTP_ATTEMPTS = 5;
 const BCRYPT_ROUNDS = 10;
 
-// ── Login brute-force constants ────────────────────────────────────────────────
-/** Consecutive wrong passwords before the account is temporarily locked. */
 const MAX_FAILED_LOGIN_ATTEMPTS = 10;
-/** How long the account stays locked after hitting the threshold (15 minutes). */
 const LOGIN_LOCK_DURATION_MS = 15 * 60 * 1000;
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
 
-/** SHA-256 hash. Raw tokens/codes travel over the wire; only hashes are stored. */
 const hashToken = (token: string): string =>
   crypto.createHash("sha256").update(token).digest("hex");
 
-/** Generates a cryptographically random 6-digit numeric OTP. */
 const generateOtp = (): string =>
   String(Math.floor(100_000 + Math.random() * 900_000));
 
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
-/** Returns "admin" if the email is listed in ADMIN_EMAILS, otherwise returns the stored role. */
 const getEffectiveRole = (email: string, role: string): string => {
   const adminEmails = (process.env.ADMIN_EMAILS ?? "")
     .split(",")
@@ -47,11 +39,7 @@ const getEffectiveRole = (email: string, role: string): string => {
   return adminEmails.includes(email.toLowerCase()) ? "admin" : role;
 };
 
-/**
- * Syncs the effective role to MongoDB if it differs from the stored role.
- * Keeps the database consistent with the ADMIN_EMAILS override so queries
- * like `role: { $in: ["seller","admin"] }` work correctly.
- */
+
 const syncRoleToDb = async (user: IUser): Promise<IUser> => {
   const effective = getEffectiveRole(user.email, user.role) as IUser["role"];
   if (effective !== user.role) {
@@ -61,7 +49,6 @@ const syncRoleToDb = async (user: IUser): Promise<IUser> => {
   return user;
 };
 
-/** Signs a short-lived JWT (15 min). */
 const generateAccessToken = (user: IUser): string => {
   const secret = process.env.JWT_SECRET;
   if (!secret) throw new Error("JWT_SECRET is not defined");
@@ -70,7 +57,6 @@ const generateAccessToken = (user: IUser): string => {
   return jwt.sign({ id: user._id, role }, secret, { expiresIn: "15m" });
 };
 
-/** Generates a secure random refresh token, stores its hash, returns the raw token. */
 const generateRefreshToken = async (userId: string): Promise<string> => {
   const raw = crypto.randomBytes(40).toString("hex");
   const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
@@ -78,10 +64,7 @@ const generateRefreshToken = async (userId: string): Promise<string> => {
   return raw;
 };
 
-/**
- * Returns the safe user shape for auth responses.
- * Never exposes password, OTP codes, or internal flags.
- */
+
 export const sanitizeUser = (user: IUser) => ({
   id: user._id,
   name: user.name,
@@ -96,22 +79,7 @@ export const sanitizeUser = (user: IUser) => ({
   isVerified: user.isVerified,
 });
 
-// ─── Register ─────────────────────────────────────────────────────────────────
 
-// TEMP DEV MODE - EMAIL BYPASS
-/**
- * Creates a new user account.
- *
- * Production (EMAIL_VERIFICATION_REQUIRED=true or unset):
- *   Sends an OTP, marks isVerified=false, returns { message }. JWT issued only
- *   after the user calls /verify-email.
- *
- * Dev bypass (EMAIL_VERIFICATION_REQUIRED=false):
- *   Skips OTP entirely, marks isVerified=true, returns JWT immediately so the
- *   app can proceed without an email inbox. All other validation still applies.
- *
- * @throws If the email is already registered or (in production) the email service is unavailable
- */
 export const register = async (
   name: string,
   email: string,
@@ -134,7 +102,6 @@ export const register = async (
   if (existing) {
     if (!existing.isVerified) {
       if (!verificationRequired) {
-        // TEMP DEV MODE - EMAIL BYPASS: upgrade pending account without OTP
         await User.findByIdAndUpdate(existing._id, { isVerified: true });
         const user = (await User.findById(existing._id))!;
         await syncRoleToDb(user);
@@ -144,7 +111,6 @@ export const register = async (
         ]);
         return { token, refreshToken, user: sanitizeUser(user) };
       }
-      // Treat as a resend — update the code and send again
       await _sendVerificationOtp(existing);
       return { message: "Ya tenés una cuenta pendiente de verificación. Te reenviamos el código." };
     }
@@ -154,7 +120,6 @@ export const register = async (
   const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
   if (!verificationRequired) {
-    // TEMP DEV MODE - EMAIL BYPASS: create verified account directly, return JWT
     const user = await User.create({
       name,
       email: normalizedEmail,
@@ -184,7 +149,6 @@ export const register = async (
   return { message: "Te enviamos un código de verificación a tu correo." };
 };
 
-/** Internal — generates OTP, hashes, saves and emails it. Fire-and-forget. */
 const _sendVerificationOtp = async (user: IUser): Promise<void> => {
   const code = generateOtp();
   const now = new Date();
@@ -196,13 +160,7 @@ const _sendVerificationOtp = async (user: IUser): Promise<void> => {
   sendVerificationEmail(user.email, code).catch(() => {});
 };
 
-// ─── Verify email ─────────────────────────────────────────────────────────────
 
-/**
- * Validates the email-verification OTP, marks the account as verified, and
- * returns a JWT pair so the user is immediately logged in.
- * @throws If the code is invalid, expired, or the account is already verified
- */
 export const verifyEmail = async (email: string, code: string) => {
   const user = await User.findOne({ email: email.toLowerCase().trim() })
     .select("+verificationCode +verificationCodeExpires");
@@ -226,7 +184,6 @@ export const verifyEmail = async (email: string, code: string) => {
     verificationCodeSentAt: undefined,
   });
 
-  // Re-fetch clean document for JWT generation
   const verifiedUser = await User.findById(user._id);
   if (!verifiedUser) throw new Error("Usuario no encontrado.");
 
@@ -240,12 +197,7 @@ export const verifyEmail = async (email: string, code: string) => {
   return { token, refreshToken, user: sanitizeUser(verifiedUser) };
 };
 
-// ─── Resend verification code ─────────────────────────────────────────────────
 
-/**
- * Re-sends the email-verification OTP, enforcing a 60 s cooldown.
- * Always resolves without revealing whether the address is registered.
- */
 export const resendCode = async (email: string): Promise<{ message: string }> => {
   if (!isEmailConfigured()) {
     throw new Error("El servicio de email no está disponible.");
@@ -254,7 +206,6 @@ export const resendCode = async (email: string): Promise<{ message: string }> =>
   const user = await User.findOne({ email: email.toLowerCase().trim() })
     .select("+verificationCodeSentAt");
 
-  // Silently succeed if user not found or already verified (prevent enumeration)
   if (!user || user.isVerified) {
     return { message: "Si el email existe y está pendiente de verificación, recibirás un nuevo código." };
   }
@@ -271,29 +222,15 @@ export const resendCode = async (email: string): Promise<{ message: string }> =>
   return { message: "Código reenviado. Revisá tu correo." };
 };
 
-// ─── Login ────────────────────────────────────────────────────────────────────
-
-/**
- * Validates credentials and returns a JWT access token + refresh token.
- *
- * Brute-force protection (two independent layers):
- *  1. IP-level: express-rate-limit in auth.routes.ts (coarse, stops scripted floods)
- *  2. Account-level: failedLoginAttempts + failedLoginLockUntil stored in the User
- *     document (fine-grained, IP-rotation-proof, resets on successful login)
- *
- * @throws If credentials are invalid, the account is unverified, deactivated, or locked
- */
 export const login = async (email: string, password: string) => {
   const normalizedEmail = email.toLowerCase().trim();
   console.log(`[AUTH login] attempt → email=${normalizedEmail}`);
 
-  // Select lockout fields explicitly — they are hidden from default queries.
   const user = await User.findOne({ email: normalizedEmail })
     .select("+password +failedLoginAttempts +failedLoginLockUntil");
 
   if (!user || !user.password) {
     console.log(`[AUTH login] FAIL → user not found or no password: email=${normalizedEmail}`);
-    // Deliberate generic message — prevents user-enumeration via distinct error responses
     throw new Error("Credenciales incorrectas.");
   }
   if (!user.isActive) {
@@ -305,11 +242,9 @@ export const login = async (email: string, password: string) => {
     throw new Error("Verificá tu email antes de iniciar sesión. Revisá tu correo o solicitá un nuevo código.");
   }
 
-  // ── Account-level lockout check ────────────────────────────────────────────
   const now = new Date();
 
   if (user.failedLoginLockUntil && user.failedLoginLockUntil > now) {
-    // Account is currently locked — tell the user how long to wait
     const minutesLeft = Math.ceil(
       (user.failedLoginLockUntil.getTime() - now.getTime()) / 60_000
     );
@@ -321,7 +256,6 @@ export const login = async (email: string, password: string) => {
     );
   }
 
-  // If a previous lock has expired, give the user a fresh counter
   if (user.failedLoginLockUntil && user.failedLoginLockUntil <= now) {
     await User.findByIdAndUpdate(user._id, {
       failedLoginAttempts: 0,
@@ -330,7 +264,6 @@ export const login = async (email: string, password: string) => {
     user.failedLoginAttempts = 0;
     user.failedLoginLockUntil = null;
   }
-  // ──────────────────────────────────────────────────────────────────────────
 
   const valid = await bcrypt.compare(password, user.password);
 
@@ -339,7 +272,6 @@ export const login = async (email: string, password: string) => {
     const update: Record<string, unknown> = { failedLoginAttempts: attempts };
 
     if (attempts >= MAX_FAILED_LOGIN_ATTEMPTS) {
-      // Threshold reached — lock the account
       update.failedLoginLockUntil = new Date(Date.now() + LOGIN_LOCK_DURATION_MS);
       await User.findByIdAndUpdate(user._id, update);
       console.log(
@@ -357,7 +289,6 @@ export const login = async (email: string, password: string) => {
     throw new Error("Credenciales incorrectas.");
   }
 
-  // ── Successful login — reset the lockout counter ───────────────────────────
   await User.findByIdAndUpdate(user._id, {
     failedLoginAttempts: 0,
     failedLoginLockUntil: null,
@@ -376,13 +307,7 @@ export const login = async (email: string, password: string) => {
   return { token, refreshToken, user: sanitizeUser(user) };
 };
 
-// ─── Google auth ──────────────────────────────────────────────────────────────
 
-/**
- * Verifies a Google ID token and signs in or creates the linked account.
- * Google-linked accounts are considered verified by default.
- * @throws If the token is invalid or the account is deactivated
- */
 export const googleAuth = async (idToken: string) => {
   const audiences = [
     process.env.GOOGLE_CLIENT_ID,
@@ -436,12 +361,7 @@ export const googleAuth = async (idToken: string) => {
   };
 };
 
-// ─── Token refresh ────────────────────────────────────────────────────────────
 
-/**
- * Rotates the refresh token: validates the incoming token, issues a new access+refresh pair.
- * Old token is deleted on every successful use (rotation).
- */
 export const refreshSession = async (refreshToken: string) => {
   const stored = await RefreshToken.findOne({ tokenHash: hashToken(refreshToken) });
 
@@ -467,24 +387,13 @@ export const refreshSession = async (refreshToken: string) => {
   return { token: newAccessToken, refreshToken: newRefreshToken, user: sanitizeUser(user) };
 };
 
-// ─── Logout ───────────────────────────────────────────────────────────────────
 
-/**
- * Revokes the given refresh token. No-op if absent or not found.
- * Always resolves — logout must never fail from the client's perspective.
- */
 export const logout = async (refreshToken?: string): Promise<void> => {
   if (!refreshToken) return;
   await RefreshToken.deleteOne({ tokenHash: hashToken(refreshToken) });
 };
 
-// ─── Forgot password ──────────────────────────────────────────────────────────
 
-/**
- * Generates a 6-digit reset code, stores its hash in the user document, and
- * sends the raw code by email. Always resolves without revealing whether the
- * address is registered (prevents user enumeration).
- */
 export const forgotPassword = async (email: string): Promise<void> => {
   if (!isEmailConfigured()) {
     throw new Error("El servicio de email no está disponible. Contactá al administrador.");
@@ -508,13 +417,7 @@ export const forgotPassword = async (email: string): Promise<void> => {
   await sendPasswordResetEmail(user.email, code);
 };
 
-// ─── Verify reset code ────────────────────────────────────────────────────────
 
-/**
- * Validates the reset OTP without consuming it (code survives for reset-password).
- * Tracks failed attempts and voids the code after MAX_RESET_OTP_ATTEMPTS failures.
- * @throws If the code is invalid, expired, or too many attempts have been made
- */
 export const verifyResetCode = async (email: string, code: string): Promise<void> => {
   const user = await User.findOne({ email: email.toLowerCase().trim() })
     .select("+resetPasswordToken +resetPasswordExpires");
@@ -526,7 +429,6 @@ export const verifyResetCode = async (email: string, code: string): Promise<void
     throw new Error("El código expiró. Solicitá uno nuevo.");
   }
   if (user.resetOtpAttempts >= MAX_RESET_OTP_ATTEMPTS) {
-    // Code already voided by a prior call — force them to request a new one
     await User.findByIdAndUpdate(user._id, {
       resetPasswordToken: undefined,
       resetPasswordExpires: undefined,
@@ -548,16 +450,9 @@ export const verifyResetCode = async (email: string, code: string): Promise<void
     }
     throw new Error("Código incorrecto. Se bloqueó el código. Solicitá uno nuevo.");
   }
-  // Code is valid — do NOT consume it here; reset-password will do that.
 };
 
-// ─── Reset password ───────────────────────────────────────────────────────────
 
-/**
- * Validates the reset code and updates the user's password.
- * Independently enforces attempt limits so this endpoint can't be bypassed.
- * @throws If the code is invalid, expired, too many attempts, or password is too weak
- */
 export const resetPassword = async (
   email: string,
   code: string,
@@ -602,16 +497,9 @@ export const resetPassword = async (
     resetOtpAttempts: 0,
   });
 
-  // Revoke all existing refresh tokens — old sessions are invalidated on password change
   await RefreshToken.deleteMany({ user: user._id });
 };
 
-// ─── Get me ───────────────────────────────────────────────────────────────────
-
-/**
- * Returns the full user document for the given ID.
- * @throws If the user does not exist
- */
 export const getMe = async (userId: string) => {
   const user = await User.findById(userId);
   if (!user) throw new Error("Usuario no encontrado.");

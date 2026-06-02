@@ -14,13 +14,11 @@ const imageFilter = (_req, file, cb) => {
         cb(new Error("Only image files are allowed"));
     }
 };
-/** Single-file uploads: avatar, store banner, promo images (max 1 file). */
 exports.uploadSingle = (0, multer_1.default)({
     storage,
     limits: { fileSize: 5 * 1024 * 1024, files: 1 },
     fileFilter: imageFilter,
 });
-/** Multi-file uploads: products (≤3), seller-requests (≤3 fields), brands (≤2 fields). */
 exports.uploadMultiple = (0, multer_1.default)({
     storage,
     limits: { fileSize: 5 * 1024 * 1024, files: 5 },

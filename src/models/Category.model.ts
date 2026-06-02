@@ -2,7 +2,6 @@ import { Schema, model } from "mongoose";
 
 export interface ICategory {
   name: string;
-  /** Controls display order in category listings; lower values appear first. */
   displayOrder: number;
   isActive: boolean;
 }

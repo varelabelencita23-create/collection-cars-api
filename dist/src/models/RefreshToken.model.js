@@ -39,7 +39,6 @@ const refreshTokenSchema = new mongoose_1.Schema({
     tokenHash: { type: String, required: true },
     expiresAt: { type: Date, required: true },
 }, { timestamps: true });
-// MongoDB TTL: expired tokens are automatically purged
 refreshTokenSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 refreshTokenSchema.index({ tokenHash: 1 });
 exports.default = mongoose_1.default.model("RefreshToken", refreshTokenSchema);

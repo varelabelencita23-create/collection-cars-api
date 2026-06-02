@@ -16,7 +16,6 @@ const refreshTokenSchema = new Schema<IRefreshToken>(
   { timestamps: true }
 );
 
-// MongoDB TTL: expired tokens are automatically purged
 refreshTokenSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 refreshTokenSchema.index({ tokenHash: 1 });
 

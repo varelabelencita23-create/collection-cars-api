@@ -8,15 +8,15 @@ app.use(cors());
 app.use(express.json());
 
 app.get('/test', (req, res) => {
-    res.json({ message: "¡Backend funcionando! 🚀" });
+    res.json({ message: "Back funcionando" });
 });
 
 mongoose.connect(process.env.MONGO_URI)
     .then(() => {
-        console.log("✅ Conectado a MongoDB Atlas con éxito");
+        console.log("Conectado a MongoDB Atlas con éxito");
         const PORT = process.env.PORT || 3000;
-        app.listen(PORT, () => console.log(`🚀 Servidor en puerto ${PORT}`));
+        app.listen(PORT, () => console.log(`Servidor en puerto ${PORT}`));
     })
     .catch(err => {
-        console.error("❌ Error de conexión:", err);
+        console.error("Error de conexión:", err);
     });

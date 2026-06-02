@@ -1,11 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import User from "../models/User.model";
 
-/**
- * Returns a middleware that restricts access to users whose role is in allowedRoles.
- * Must run after authMiddleware (depends on req.user being set).
- * Responds 401 if req.user is missing, 403 if the role is not allowed.
- */
+
 export const roleMiddleware = (...allowedRoles: string[]) => {
   return (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -24,11 +20,7 @@ export const roleMiddleware = (...allowedRoles: string[]) => {
   };
 };
 
-/**
- * Allows admin (JWT role) or an approved+active seller (verified against DB).
- * DB lookup for sellers defends against stale JWT tokens issued before approval.
- * Admin bypass skips the DB lookup entirely.
- */
+
 export const sellerOrAdminMiddleware = async (
   req: Request,
   res: Response,

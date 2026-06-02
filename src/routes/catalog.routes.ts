@@ -6,12 +6,10 @@ import { uploadSingle } from "../middleware/upload.middleware";
 
 const router = Router();
 
-// Public routes
 router.get("/", catalogController.getCatalogs);
 router.get("/mine", authMiddleware, catalogController.getMyCatalogs);
 router.get("/:id", catalogController.getCatalogById);
 
-// Protected routes — seller or admin only
 router.post(
   "/",
   authMiddleware,
