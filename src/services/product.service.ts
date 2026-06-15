@@ -288,23 +288,34 @@ export const reorderProducts = async (
 
 
 export const deleteProduct = async (
-  id: string,
-  userId: string,
-  userRole: string
+    id: string,
+    userId: string,
+    userRole: string
 ) => {
   const product = await Product.findById(id);
+
   if (!product) throw new Error("Product not found");
-  if (userRole !== "admin" && product.seller.toString() !== userId) {
+
+  if (
+      userRole !== "admin" &&
+      product.seller.toString() !== userId
+  ) {
     throw new Error("Forbidden");
   }
 
-  product.isActive = false;
-  product.pausedBySystem = false; 
-
+  // Sacarlo de favoritos
   await User.updateMany(
-    { favorites: product._id },
-    { $pull: { favorites: product._id } }
+      {favorites: product._id},
+      {$pull: {favorites: product._id}}
   );
 
-  return product;
-};
+// Borrar imágenes de Cloudinary
+  await Promise.allSettled(
+      product.images.map((img) => deleteFromCloudinary(img))
+  );
+
+// Borrar el producto de Mongo
+  await product.deleteOne();
+
+  return {success: true};
+}
