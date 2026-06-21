@@ -192,7 +192,45 @@ export const reorderProducts = async (req: Request, res: Response): Promise<void
     res.status(status).json({ success: false, message: msg });
   }
 };
+/**
+ * @desc    Toggle product visibility
+ * @route   PATCH /api/products/:id/toggle-visibility
+ * @access  Private/Seller/Admin
+ */
+export const toggleProductVisibility = async (
+    req: Request,
+    res: Response
+): Promise<void> => {
+  try {
+    const product = await productService.toggleProductVisibility(
+        req.params.id as string,
+        req.user!.id,
+        req.user!.role
+    );
 
+    res.status(200).json({
+      success: true,
+      product,
+    });
+  } catch (error: unknown) {
+    const msg =
+        error instanceof Error
+            ? error.message
+            : "Error updating visibility";
+
+    const status =
+        msg === "Forbidden"
+            ? 403
+            : msg === "Product not found"
+                ? 404
+                : 400;
+
+    res.status(status).json({
+      success: false,
+      message: msg,
+    });
+  }
+};
 /**
  * @desc    Delete a product by ID
  * @route   DELETE /api/products/:id

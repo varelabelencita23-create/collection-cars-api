@@ -19,6 +19,12 @@ router.patch(
   sellerOrAdminMiddleware,
   productController.reorderProducts
 );
+router.patch(
+    "/:id/toggle-visibility",
+    authMiddleware,
+    sellerOrAdminMiddleware,
+    productController.toggleProductVisibility
+);
 
 router.get("/count", authMiddleware, roleMiddleware("admin"), productController.getProductCount);
 

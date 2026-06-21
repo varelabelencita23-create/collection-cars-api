@@ -35,6 +35,7 @@ export const getProducts = async (filters: {
   const sellerFilter: Record<string, unknown> = {
     role: { $in: VENDOR_ROLES },
     isActive: true,
+    hidden: false,
     sellerStatus: { $ne: "paused" },
   };
   if (minRating !== undefined) sellerFilter.averageRating = { $gte: minRating };
@@ -166,6 +167,7 @@ export const getProductById = async (id: string) => {
     _id: raw.seller,
     role: { $in: VENDOR_ROLES },
     isActive: true,
+    hidden: false,
     sellerStatus: { $ne: "paused" },
   });
   if (!sellerOk) throw new Error("Product not found");
@@ -214,6 +216,7 @@ export const updateProduct = async (
     stock: number;
     brand: string;
     isActive: boolean;
+    hidden: boolean;
   }>,
   files: Express.Multer.File[],
   userId: string,
@@ -286,6 +289,30 @@ export const reorderProducts = async (
   );
 };
 
+export const toggleProductVisibility = async (
+    id: string,
+    userId: string,
+    userRole: string
+) => {
+  const product = await Product.findById(id);
+
+  if (!product) {
+    throw new Error("Product not found");
+  }
+
+  if (
+      userRole !== "admin" &&
+      product.seller.toString() !== userId
+  ) {
+    throw new Error("Forbidden");
+  }
+
+  product.hidden = !product.hidden;
+
+  await product.save();
+
+  return product;
+};
 
 export const deleteProduct = async (
     id: string,

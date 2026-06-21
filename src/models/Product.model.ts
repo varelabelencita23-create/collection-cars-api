@@ -25,6 +25,7 @@ export interface IProduct {
   condition?: "nuevo" | "sin_uso" | "usado";
   isActive: boolean;
   pausedBySystem: boolean;
+  hidden: boolean;
   displayOrder: number;
 }
 
@@ -86,6 +87,12 @@ const productSchema = new Schema<IProduct>(
       type: Boolean,
       default: false,
     },
+
+      hidden: {
+          type: Boolean,
+          default: false,
+      },
+
     displayOrder: {
       type: Number,
       default: 0,
