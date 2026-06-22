@@ -87,12 +87,10 @@ const productSchema = new Schema<IProduct>(
       type: Boolean,
       default: false,
     },
-
-      hidden: {
-          type: Boolean,
-          default: false,
-      },
-
+    hidden: {
+      type: Boolean,
+      default: false,
+    },
     displayOrder: {
       type: Number,
       default: 0,
@@ -103,6 +101,8 @@ const productSchema = new Schema<IProduct>(
 
 
 productSchema.index({ isActive: 1, seller: 1, createdAt: -1 });
+
+productSchema.index({ isActive: 1, hidden: 1, createdAt: -1 });
 
 productSchema.index({ isActive: 1, brand: 1 });
 

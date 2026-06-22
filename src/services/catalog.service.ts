@@ -46,7 +46,7 @@ export const getCatalogById = async (id: string) => {
     .populate("seller", "name avatar storeInfo averageRating totalReviews")
     .populate({
       path: "products",
-      match: { isActive: true },
+      match: { isActive: true, hidden: { $ne: true } },
       populate: [
         { path: "brand", select: "name iconUrl" },
         { path: "seller", select: "name avatar storeInfo averageRating totalReviews" },

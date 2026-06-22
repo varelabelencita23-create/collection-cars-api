@@ -30,7 +30,11 @@ export const getStoreById = async (storeId: string) => {
     if (store.storeInfo) store.storeInfo.startDate = new Date();
   }
 
-  const products = await Product.find({ seller: storeId, isActive: true })
+  const products = await Product.find({
+    seller: storeId,
+    isActive: true,
+    hidden: { $ne: true },
+  })
     .populate("brand", "name iconUrl")
     .populate("seller", "name avatar storeInfo")
     .sort({ createdAt: -1 });

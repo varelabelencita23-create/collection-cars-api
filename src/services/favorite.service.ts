@@ -5,7 +5,7 @@ import Product from "../models/Product.model";
 export const getFavorites = async (userId: string) => {
   const user = await User.findById(userId).populate({
     path: "favorites",
-    match: { isActive: true },
+    match: { isActive: true, hidden: { $ne: true } },
     populate: [
       { path: "brand", select: "name iconUrl" },
       { path: "seller", select: "name storeInfo" },
@@ -15,7 +15,11 @@ export const getFavorites = async (userId: string) => {
 };
 
 export const addFavorite = async (userId: string, productId: string) => {
-  const product = await Product.findOne({ _id: productId, isActive: true });
+  const product = await Product.findOne({
+    _id: productId,
+    isActive: true,
+    hidden: { $ne: true },
+  });
   if (!product) throw new Error("Product not found");
 
   await User.findByIdAndUpdate(userId, {

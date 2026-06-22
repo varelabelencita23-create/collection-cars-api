@@ -24,18 +24,20 @@ export const getProducts = async (filters: {
   limit?: number;
 }) => {
   const { brand, seller, search, model, category, minRating, page = 1, limit = 20 } = filters;
-  const query: Record<string, unknown> = { isActive: true };
+  const query: Record<string, unknown> = {
+    isActive: true,
+    hidden: { $ne: true },
+  };
 
   if (brand) query.brand = new Types.ObjectId(brand);
   if (search) query.title = { $regex: search, $options: "i" };
   if (model) query.model = model;
   if (category) query.category = category;
 
-  
+
   const sellerFilter: Record<string, unknown> = {
     role: { $in: VENDOR_ROLES },
     isActive: true,
-    hidden: false,
     sellerStatus: { $ne: "paused" },
   };
   if (minRating !== undefined) sellerFilter.averageRating = { $gte: minRating };
@@ -125,7 +127,7 @@ export const countActiveProducts = async (): Promise<number> => {
 
 export const getSimilarProducts = async (id: string) => {
   const product = await Product.findById(id);
-  if (!product || !product.isActive) throw new Error("Product not found");
+  if (!product || !product.isActive || product.hidden) throw new Error("Product not found");
 
   const activeSellerIds = await User.find({
     role: { $in: VENDOR_ROLES },
@@ -137,6 +139,7 @@ export const getSimilarProducts = async (id: string) => {
     _id: { $ne: product._id },
     brand: product.brand,
     isActive: true,
+    hidden: { $ne: true },
     seller: { $in: activeSellerIds },
   };
   if (product.category) query.category = product.category;
@@ -160,14 +163,17 @@ export const getMyProducts = async (userId: string) => {
 
 
 export const getProductById = async (id: string) => {
-  const raw = await Product.findOne({ _id: id, isActive: true }).select("seller");
+  const raw = await Product.findOne({
+    _id: id,
+    isActive: true,
+    hidden: { $ne: true },
+  }).select("seller");
   if (!raw) throw new Error("Product not found");
 
   const sellerOk = await User.exists({
     _id: raw.seller,
     role: { $in: VENDOR_ROLES },
     isActive: true,
-    hidden: false,
     sellerStatus: { $ne: "paused" },
   });
   if (!sellerOk) throw new Error("Product not found");
