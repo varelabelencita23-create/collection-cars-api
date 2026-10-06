@@ -7,7 +7,6 @@ import RefreshToken from "../models/RefreshToken.model";
 import {
   isEmailConfigured,
   isEmailVerificationRequired,
-  sendPasswordResetEmail,
   sendVerificationEmail,
 } from "../config/email";
 
@@ -394,27 +393,28 @@ export const logout = async (refreshToken?: string): Promise<void> => {
 };
 
 
-export const forgotPassword = async (email: string): Promise<void> => {
-  if (!isEmailConfigured()) {
-    throw new Error("El servicio de email no está disponible. Contactá al administrador.");
-  }
-
+export const forgotPassword = async (email: string): Promise<{ temporaryPassword: string }> => {
   const user = await User.findOne({ email: email.toLowerCase().trim() });
 
-  if (!user || !user.isActive) return;
-  if (!user.password && user.googleId) return; // Google-only accounts have no password
+  if (!user || !user.isActive) throw new Error("No existe una cuenta activa con ese correo.");
+  if (!user.password && user.googleId) {
+    throw new Error("Esta cuenta usa Google para iniciar sesión. Continuá con Google.");
+  }
 
-  const code = generateOtp();
-  const hash = hashToken(code);
-  const expires = new Date(Date.now() + RESET_CODE_TTL_MS);
-
+  // Temporary recovery mode: return this one-time credential directly in the response.
+  const temporaryPassword = crypto.randomBytes(18).toString("base64url");
+  const password = await bcrypt.hash(temporaryPassword, BCRYPT_ROUNDS);
   await User.findByIdAndUpdate(user._id, {
-    resetPasswordToken: hash,
-    resetPasswordExpires: expires,
-    resetOtpAttempts: 0, // reset counter when a new code is issued
+    password,
+    resetPasswordToken: undefined,
+    resetPasswordExpires: undefined,
+    resetOtpAttempts: 0,
+    failedLoginAttempts: 0,
+    failedLoginLockUntil: null,
   });
+  await RefreshToken.deleteMany({ user: user._id });
 
-  await sendPasswordResetEmail(user.email, code);
+  return { temporaryPassword };
 };
 
 

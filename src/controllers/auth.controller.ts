@@ -130,14 +130,15 @@ export const forgotPassword = async (req: Request, res: Response): Promise<void>
       res.status(400).json({ success: false, message: "email es requerido." });
       return;
     }
-    await authService.forgotPassword(email as string);
+    const result = await authService.forgotPassword(email as string);
     res.status(200).json({
       success: true,
-      message: "Si ese email está registrado, recibirás un código en breve.",
+      message: "Se generó una contraseña temporal. Usala para iniciar sesión.",
+      ...result,
     });
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : "Error en la solicitud.";
-    res.status(500).json({ success: false, message: msg });
+    res.status(msg.startsWith("No existe una cuenta") ? 404 : 400).json({ success: false, message: msg });
   }
 };
 
