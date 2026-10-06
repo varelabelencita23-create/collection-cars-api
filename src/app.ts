@@ -54,7 +54,19 @@ app.use(express.json());
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 app.get("/api/health", (_req, res) => {
-  res.status(200).json({ success: true, message: "API is running" });
+  const ready = app.locals.ready === true;
+  res.status(ready ? 200 : 503).json({
+    success: ready,
+    status: ready ? "ready" : "starting",
+    message: ready ? "API is running" : "API is waiting for its dependencies",
+  });
+});
+
+// Bind HTTP traffic before slow database connections and seed work finish, so
+// Railway can reach the service and report a useful not-ready health response.
+app.use("/api", (_req, res, next) => {
+  if (app.locals.ready === true) return next();
+  res.status(503).json({ success: false, message: "API is starting. Retry shortly." });
 });
 
 app.use("/api/auth", authRoutes);

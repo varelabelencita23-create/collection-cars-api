@@ -73,43 +73,62 @@ const ROUTES = [
 ];
 
 const start = async () => {
-  await connectDB();
-  connectCloudinary();
-
-  const migrated = await User.updateMany(
-    { isVerified: { $exists: false } },
-    { $set: { isVerified: true } }
-  );
-  if (migrated.modifiedCount > 0) {
-    console.log(`[migration] ${migrated.modifiedCount} usuarios existentes marcados como verificados.`);
-  }
-
-  
-  if (process.env.EMAIL_VERIFICATION_REQUIRED === "false") {
-    const deblocked = await User.updateMany(
-      { isVerified: false },
-      { $set: { isVerified: true } }
-    );
-    if (deblocked.modifiedCount > 0) {
-      console.log(`[DEV]  ${deblocked.modifiedCount} usuarios con isVerified=false desbloqueados para login.`);
-    }
-  }
-
-  await seedBrands();
-  await ensureOthersBrand();
-  await seedCategories();
-
-  checkEmailConfigOnStartup();
-
   app.listen(PORT, () => {
-    console.log(`\nServer running on http://localhost:${PORT}`);
+    console.log(`\nServer listening on 0.0.0.0:${PORT}`);
     console.log(`Swagger docs:  http://localhost:${PORT}/api-docs\n`);
     console.log("[Routes]");
     ROUTES.forEach((r) => console.log(" ", r));
     console.log("");
   });
 
-  verifyEmailTransport();
+  void initialize();
 };
 
-start().catch(console.error);
+const initialize = async (): Promise<void> => {
+  while (app.locals.ready !== true) {
+    try {
+      await connectDB();
+      try {
+        connectCloudinary();
+      } catch (error) {
+        // Cloudinary is only needed for upload endpoints. Missing image service
+        // configuration must not take login, registration, or browsing offline.
+        console.error("Cloudinary is unavailable; image uploads will be disabled.", error);
+      }
+
+      const migrated = await User.updateMany(
+        { isVerified: { $exists: false } },
+        { $set: { isVerified: true } }
+      );
+      if (migrated.modifiedCount > 0) {
+        console.log(`[migration] ${migrated.modifiedCount} usuarios existentes marcados como verificados.`);
+      }
+
+      if (process.env.EMAIL_VERIFICATION_REQUIRED === "false") {
+        const deblocked = await User.updateMany(
+          { isVerified: false },
+          { $set: { isVerified: true } }
+        );
+        if (deblocked.modifiedCount > 0) {
+          console.log(`[DEV] ${deblocked.modifiedCount} usuarios con isVerified=false desbloqueados para login.`);
+        }
+      }
+
+      await seedBrands();
+      await ensureOthersBrand();
+      await seedCategories();
+      checkEmailConfigOnStartup();
+      app.locals.ready = true;
+      console.log("API startup complete; ready to serve requests.");
+      void verifyEmailTransport();
+    } catch (error) {
+      console.error("API startup failed; retrying in 5 seconds.", error);
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+    }
+  }
+};
+
+start().catch((error) => {
+  console.error("Unable to start HTTP server.", error);
+  process.exitCode = 1;
+});
