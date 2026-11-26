@@ -97,7 +97,7 @@ export const createProduct = async (req: Request, res: Response): Promise<void> 
         description,
         category: category as ProductCategory | undefined,
         condition,
-        price: Number(price),
+        price: Number(String(price).replace(",", ".")),
         stock: Number(stock || 0),
         brand,
       },
@@ -130,6 +130,10 @@ export const updateProduct = async (req: Request, res: Response): Promise<void> 
         (u: unknown): u is string =>
           typeof u === "string" && u.startsWith("https://")
       );
+    }
+
+    if (typeof req.body.price === "string") {
+      req.body.price = req.body.price.replace(",", ".");
     }
 
     const product = await productService.updateProduct(

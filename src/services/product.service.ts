@@ -82,12 +82,21 @@ export const getProducts = async (filters: {
               else: 1,
             },
           },
+
+          // Out-of-stock products always go to the end of the listing.
+          _stockBucket: {
+            $cond: {
+              if: { $gt: ["$stock", 0] },
+              then: 0,
+              else: 1,
+            },
+          },
         },
       },
       {
         $sort: (seller
-          ? { displayOrder: 1, createdAt: -1 }
-          : { _recencyBucket: 1, _randomSeed: 1 }
+          ? { _stockBucket: 1, displayOrder: 1, createdAt: -1 }
+          : { _stockBucket: 1, _recencyBucket: 1, _randomSeed: 1 }
         ) as Record<string, 1 | -1>,
       },
       { $skip: (page - 1) * limit },
@@ -106,7 +115,7 @@ export const getProducts = async (filters: {
           brand: { $arrayElemAt: ["$brandData", 0] },
         },
       },
-      { $project: { sellerData: 0, brandData: 0, _randomSeed: 0, _recencyBucket: 0 } },
+      { $project: { sellerData: 0, brandData: 0, _randomSeed: 0, _recencyBucket: 0, _stockBucket: 0 } },
     ]),
   ]);
 
@@ -266,7 +275,9 @@ export const updateProduct = async (
     update.images = [...kept, ...uploadedUrls];
   }
 
-  return Product.findByIdAndUpdate(id, update, { new: true, runValidators: true });
+  // Populate brand so clients get { _id, name } instead of a raw ObjectId string.
+  return Product.findByIdAndUpdate(id, update, { new: true, runValidators: true })
+    .populate("brand", "name iconUrl");
 };
 
 
@@ -316,6 +327,9 @@ export const toggleProductVisibility = async (
   product.hidden = !product.hidden;
 
   await product.save();
+
+  // Populate brand so clients get { _id, name } instead of a raw ObjectId string.
+  await product.populate("brand", "name iconUrl");
 
   return product;
 };
